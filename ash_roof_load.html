@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌋 화산재 하중 시뮬레이터</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #ff4757;
+            --accent: #ffa502;
+            --success: #2ed573;
+            --warning: #ff6348;
+            --danger: #ff4757;
+            --info: #3742fa;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.6);
+            --text-dim: rgba(255, 255, 255, 0.4);
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: #0a0a15;
+            min-height: 100vh;
+            color: var(--text);
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: 
+                radial-gradient(ellipse at 20% 50%, rgba(83, 82, 237, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(255, 71, 87, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(255, 165, 2, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .stars { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 0; }
+        .star { position: absolute; width: 2px; height: 2px; background: white; border-radius: 50%; animation: twinkle 3s ease-in-out infinite; }
+        @keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+        .container { max-width: 1800px; margin: 0 auto; padding: 30px 20px; position: relative; z-index: 1; }
+
+        .header { text-align: center; margin-bottom: 30px; }
+        .header-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            padding: 8px 20px; border-radius: 50px;
+            font-size: 0.85em; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+            margin-bottom: 15px; box-shadow: 0 10px 30px rgba(255, 71, 87, 0.3);
+        }
+        .header h1 {
+            font-size: 2.5em; font-weight: 900;
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.8) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .header p { color: var(--text-muted); font-size: 1em; font-weight: 300; }
+
+        .main-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 25px; margin-bottom: 25px; }
+
+        .card {
+            background: var(--card-bg); backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border); border-radius: 20px; padding: 25px;
+            position: relative; overflow: hidden;
+        }
+        .card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+        }
+        .card-title { font-size: 1.2em; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .card-title-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            font-size: 1.1em; box-shadow: 0 8px 20px rgba(255, 71, 87, 0.3);
+        }
+
+        .scene {
+            position: relative; width: 100%; height: 540px;
+            background: linear-gradient(180deg, #1a0a2e 0%, #2d1b4e 20%, #1a0a2e 40%, #0f0520 100%);
+            border-radius: 18px; overflow: hidden;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        }
+
+        .volcano-bg {
+            position: absolute; top: 0; left: 0; right: 0; height: 220px;
+            background: radial-gradient(ellipse at 50% 100%, rgba(255, 100, 0, 0.4) 0%, transparent 60%);
+            animation: volcanoPulse 4s ease-in-out infinite;
+        }
+        @keyframes volcanoPulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+
+        .ash-particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: ashDrift linear infinite;
+        }
+        .ash-particle.dark { background: rgba(70, 65, 58, 0.75); }
+        .ash-particle.medium { background: rgba(95, 88, 78, 0.6); }
+        .ash-particle.light { background: rgba(125, 118, 108, 0.5); }
+        .ash-particle.chunk { 
+            background: rgba(75, 70, 60, 0.85);
+            border-radius: 35% 65% 45% 55% / 55% 35% 65% 45%;
+        }
+        @keyframes ashDrift {
+            0% { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
+            8% { opacity: 1; }
+            50% { transform: translateY(280px) translateX(var(--drift-x, 30px)) rotate(180deg); }
+            92% { opacity: 0.8; }
+            100% { transform: translateY(560px) translateX(var(--drift-x2, -20px)) rotate(360deg); opacity: 0; }
+        }
+
+        .dust-particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .ground {
+            position: absolute; bottom: 0; left: 0; right: 0; height: 90px;
+            background: linear-gradient(180deg, #2a1f1a 0%, #1f1510 50%, #150f0a 100%);
+            border-top: 2px solid rgba(255,255,255,0.05);
+        }
+
+        /* ===== 정보 오버레이 (깔끔하게) ===== */
+        .scene-info-overlay {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 220px;
+            background: rgba(10, 10, 25, 0.88);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 14px;
+            padding: 14px;
+            z-index: 50;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+
+        .scene-info-title {
+            font-size: 0.68em;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* 두께 표시 (하나만) */
+        .thickness-main {
+            text-align: center;
+            padding: 10px 0 8px;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, rgba(255, 71, 87, 0.15), rgba(255, 165, 2, 0.15));
+            border-radius: 10px;
+            border: 1px solid rgba(255, 71, 87, 0.25);
+        }
+        .thickness-main-value {
+            font-size: 2.4em;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1;
+        }
+        .thickness-main-value .unit {
+            font-size: 0.35em;
+            font-weight: 500;
+            -webkit-text-fill-color: var(--text-muted);
+            margin-left: 3px;
+        }
+        .thickness-main-label {
+            font-size: 0.7em;
+            color: var(--text-muted);
+            margin-top: 3px;
+            font-weight: 500;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-row-label { font-size: 0.75em; color: var(--text-muted); font-weight: 500; }
+        .info-row-value { font-size: 0.88em; font-weight: 700; color: var(--text); }
+        .info-row-value .unit { font-size: 0.65em; color: var(--text-dim); font-weight: 500; margin-left: 2px; }
+
+        .sf-display {
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            text-align: center;
+        }
+        .sf-label { font-size: 0.7em; color: var(--text-muted); margin-bottom: 4px; }
+        .sf-value { font-size: 1.5em; font-weight: 900; }
+        .sf-safe { color: var(--success); }
+        .sf-danger { color: var(--danger); }
+
+        .status-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-size: 0.85em;
+            font-weight: 700;
+            z-index: 50;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,255,255,0.2);
+            animation: statusPulse 2s ease-in-out infinite;
+        }
+        @keyframes statusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+        .status-safe { background: linear-gradient(135deg, rgba(46, 213, 115, 0.95), rgba(38, 166, 91, 0.95)); color: white; }
+        .status-caution { background: linear-gradient(135deg, rgba(255, 165, 2, 0.95), rgba(255, 130, 0, 0.95)); color: white; }
+        .status-warning { background: linear-gradient(135deg, rgba(255, 99, 72, 0.95), rgba(255, 71, 87, 0.95)); color: white; }
+        .status-danger { background: linear-gradient(135deg, rgba(255, 71, 87, 0.95), rgba(200, 0, 0, 0.95)); color: white; animation: statusPulse 0.5s ease-in-out infinite; }
+
+        .shelter {
+            position: absolute;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .shelter.collapsed { animation: collapse 2s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes collapse {
+            0% { transform: translateX(-50%) rotate(0deg) translateY(0) scale(1); filter: brightness(1); }
+            15% { transform: translateX(-50%) rotate(-3deg) translateY(-10px) scale(1.02); filter: brightness(1.2); }
+            30% { transform: translateX(-50%) rotate(5deg) translateY(5px) scale(0.98); }
+            50% { transform: translateX(-50%) rotate(-8deg) translateY(20px) scale(0.95); filter: brightness(0.8); }
+            70% { transform: translateX(-50%) rotate(12deg) translateY(50px) scale(0.9); filter: brightness(0.6); }
+            100% { transform: translateX(-50%) rotate(20deg) translateY(120px) scale(0.85); filter: brightness(0.4); opacity: 0.6; }
+        }
+
+        .roof-container {
+            position: relative;
+            width: 340px;
+            height: 120px;
+            margin-bottom: 0;
+        }
+
+        .roof-svg {
+            position: absolute;
+            bottom: 0;
+            left: -20px;
+            width: 380px;
+            height: 120px;
+            pointer-events: none;
+            z-index: 5;
+            overflow: visible;
+        }
+
+        .shelter-body {
+            width: 320px;
+            height: 200px;
+            background: linear-gradient(180deg, #8a8a9a 0%, #7a7a8a 30%, #6a6a7a 70%, #5a5a6a 100%);
+            position: relative;
+            border-radius: 0 0 4px 4px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6), inset 0 0 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .shelter-body::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: 
+                repeating-linear-gradient(90deg, transparent, transparent 25px, rgba(0,0,0,0.04) 25px, rgba(0,0,0,0.04) 26px),
+                repeating-linear-gradient(0deg, transparent, transparent 25px, rgba(0,0,0,0.04) 25px, rgba(0,0,0,0.04) 26px);
+        }
+
+        .cracks-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none; z-index: 8;
+        }
+        .crack-line {
+            position: absolute;
+            background: #0a0a15;
+            transform-origin: 0 50%;
+            border-radius: 1px;
+            box-shadow: 0 0 4px rgba(0,0,0,1), 0 0 2px rgba(0,0,0,0.8), inset 0 0 1px rgba(0,0,0,0.5);
+            opacity: 0;
+            animation: crackAppear 0.25s ease-out forwards;
+        }
+        @keyframes crackAppear {
+            0% { opacity: 0; transform: rotate(var(--rot)) scaleX(0); }
+            100% { opacity: 1; transform: rotate(var(--rot)) scaleX(1); }
+        }
+
+        .door {
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 70px; height: 100px;
+            background: linear-gradient(180deg, #4a4a5a 0%, #3a3a4a 50%, #2a2a3a 100%);
+            border-radius: 4px 4px 0 0;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            border: 3px solid #2a2a3a; border-bottom: none; z-index: 5;
+        }
+        .door::before { content: ''; position: absolute; top: 10px; left: 10px; right: 10px; bottom: 10px; border: 2px solid rgba(255,255,255,0.1); border-radius: 2px; }
+        .door::after { content: ''; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 8px; height: 8px; background: radial-gradient(circle, #aaa 0%, #666 100%); border-radius: 50%; }
+
+        .window {
+            position: absolute; top: 40px; width: 60px; height: 16px;
+            background: linear-gradient(180deg, #1a2a3a 0%, #0f1a2a 100%);
+            border: 3px solid #3a3a4a; border-radius: 3px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8); z-index: 5;
+        }
+        .window.left { left: 30px; }
+        .window.right { right: 30px; }
+        .window::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 3px; height: 100%; background: #3a3a4a; }
+
+        .vent {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            width: 45px; height: 12px;
+            background: linear-gradient(180deg, #3a3a4a 0%, #2a2a3a 100%);
+            border: 2px solid #1a1a2a; border-radius: 3px; z-index: 5;
+        }
+        .vent::before { content: ''; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px; background: repeating-linear-gradient(90deg, #4a4a5a 0px, #4a4a5a 3px, #2a2a3a 3px, #2a2a3a 5px); }
+
+        .debris { position: absolute; display: none; }
+        .debris.show { display: block; animation: debrisFly 2.5s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes debrisFly {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.5); opacity: 0; }
+        }
+
+        .control-section { display: flex; flex-direction: column; gap: 18px; }
+
+        .slider-card {
+            background: var(--card-bg); backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border); border-radius: 20px; padding: 20px 25px;
+            position: relative; overflow: hidden;
+        }
+        .slider-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+        }
+
+        .slider-value-display {
+            font-size: 2.2em; font-weight: 900;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            line-height: 1; margin-bottom: 6px; text-align: center;
+        }
+        .slider-value-display span { font-size: 0.4em; font-weight: 500; -webkit-text-fill-color: var(--text-muted); }
+        .slider-sublabel {
+            text-align: center;
+            font-size: 0.78em;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+        }
+
+        input[type="range"] {
+            width: 100%; height: 12px;
+            -webkit-appearance: none; appearance: none;
+            background: rgba(255,255,255,0.08); border-radius: 10px;
+            outline: none; cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 12px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 26px; height: 26px;
+            background: linear-gradient(135deg, #fff 0%, #e0e0e0 100%);
+            border-radius: 50%; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3), 0 0 0 4px rgba(255, 71, 87, 0.3);
+        }
+
+        .select-group { margin-bottom: 12px; }
+        .select-label {
+            font-size: 0.8em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 600;
+            display: block;
+        }
+        .select-buttons {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .select-btn {
+            flex: 1;
+            min-width: 60px;
+            padding: 8px 10px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: var(--text-muted);
+            font-size: 0.78em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            font-family: inherit;
+        }
+        .select-btn:hover {
+            background: rgba(255,255,255,0.1);
+            color: var(--text);
+        }
+        .select-btn.active {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+        }
+
+        .progress-section { margin: 12px 0; }
+        .progress-labels { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.75em; color: var(--text-dim); font-weight: 500; }
+        .progress-bar {
+            width: 100%; height: 18px;
+            background: rgba(255,255,255,0.05); border-radius: 10px;
+            overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,0.08);
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success) 0%, var(--accent) 40%, var(--warning) 70%, var(--danger) 100%);
+            border-radius: 10px; transition: width 0.6s ease;
+            box-shadow: 0 0 15px rgba(255, 71, 87, 0.3);
+        }
+        .progress-fill::after {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+            animation: progressShine 3s ease-in-out infinite;
+        }
+        @keyframes progressShine { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        .progress-marker {
+            position: absolute; top: -5px; bottom: -5px; width: 2px;
+            background: rgba(255,255,255,0.8); z-index: 10;
+        }
+        .progress-marker::after {
+            content: attr(data-label); position: absolute; top: -18px; left: 50%;
+            transform: translateX(-50%); font-size: 0.68em; color: var(--text-muted);
+            white-space: nowrap; font-weight: 600;
+        }
+
+        .button-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+        .btn {
+            padding: 12px 16px; border: none; border-radius: 12px;
+            font-size: 0.9em; font-weight: 700; cursor: pointer;
+            transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 6px;
+            font-family: inherit;
+        }
+        .btn-reset { background: linear-gradient(135deg, var(--success), #26a65b); color: white; box-shadow: 0 8px 25px rgba(46, 213, 115, 0.3); }
+        .btn-reset:hover { transform: translateY(-2px); }
+        .btn-auto { background: linear-gradient(135deg, var(--primary), #cc0000); color: white; box-shadow: 0 8px 25px rgba(255, 71, 87, 0.3); }
+        .btn-auto:hover { transform: translateY(-2px); }
+        .btn-auto.playing { background: linear-gradient(135deg, var(--accent), #ff8c00); }
+
+        .data-table-wrapper { margin: 8px 0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); max-height: 280px; overflow-y: auto; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.82em; }
+        .data-table thead { background: rgba(255, 71, 87, 0.1); position: sticky; top: 0; }
+        .data-table th { padding: 10px 8px; text-align: center; color: var(--primary); font-weight: 700; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.5px; }
+        .data-table td { padding: 8px; text-align: center; color: var(--text-muted); border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .data-table tbody tr.active-safe { background: rgba(46, 213, 115, 0.1); }
+        .data-table tbody tr.active-safe td { color: var(--success); font-weight: 600; }
+        .data-table tbody tr.active-caution { background: rgba(255, 165, 2, 0.1); }
+        .data-table tbody tr.active-caution td { color: var(--accent); font-weight: 600; }
+        .data-table tbody tr.active-warning { background: rgba(255, 99, 72, 0.15); }
+        .data-table tbody tr.active-warning td { color: var(--warning); font-weight: 600; }
+        .data-table tbody tr.active-danger { background: rgba(255, 71, 87, 0.2); }
+        .data-table tbody tr.active-danger td { color: var(--danger); font-weight: 700; }
+
+        .guide-section { margin-top: 15px; }
+        .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .guide-card {
+            background: var(--card-bg); backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border); border-radius: 14px; padding: 16px;
+            position: relative; overflow: hidden; transition: all 0.3s ease;
+        }
+        .guide-card:hover { transform: translateY(-2px); box-shadow: 0 15px 40px rgba(0,0,0,0.3); }
+        .guide-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+        .guide-card.safe::before { background: linear-gradient(90deg, var(--success), #26a65b); }
+        .guide-card.caution::before { background: linear-gradient(90deg, var(--accent), #ff8c00); }
+        .guide-card.danger::before { background: linear-gradient(90deg, var(--danger), #cc0000); }
+        .guide-card-title { font-size: 1em; font-weight: 700; margin-bottom: 6px; }
+        .guide-card-desc { color: var(--text-muted); font-size: 0.85em; line-height: 1.4; }
+        .guide-card-range { display: inline-block; background: rgba(255,255,255,0.1); padding: 3px 10px; border-radius: 5px; font-size: 0.75em; font-weight: 600; margin-top: 8px; }
+
+        @media (max-width: 1200px) { .main-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.8em; }
+            .scene { height: 450px; }
+            .scene-info-overlay { width: 200px; padding: 10px; right: 8px; top: 8px; }
+            .thickness-main-value { font-size: 2em; }
+            .shelter-body { width: 240px; height: 160px; }
+            .roof-container { width: 260px; height: 90px; }
+            .roof-svg { width: 300px; left: -20px; height: 90px; }
+        }
+
+        .scene.shake-light { animation: shakeLight 0.8s ease-in-out infinite; }
+        .scene.shake-medium { animation: shakeMedium 0.5s ease-in-out infinite; }
+        .scene.shake-heavy { animation: shakeHeavy 0.3s ease-in-out infinite; }
+        @keyframes shakeLight { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-2px); } }
+        @keyframes shakeMedium { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px) rotate(-0.3deg); } 75% { transform: translateX(4px) rotate(0.3deg); } }
+        @keyframes shakeHeavy { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px) rotate(-0.5deg); } 75% { transform: translateX(6px) rotate(0.5deg); } }
+
+        .sliding-ash {
+            position: absolute;
+            pointer-events: none;
+            z-index: 6;
+            animation: slideDown 1.5s ease-in forwards;
+        }
+        @keyframes slideDown {
+            0% { transform: translateY(0) translateX(0); opacity: 1; }
+            100% { transform: translateY(200px) translateX(var(--slide-x, 50px)); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+
+    <div class="container">
+        <div class="header">
+            <div class="header-badge">🌋 Volcanic Ash Simulator</div>
+            <h1>화산재 하중 시뮬레이터</h1>
+            <p>백두산 분화 시나리오 기반 대피소 지붕 안전성 분석 (USGS 기준)</p>
+        </div>
+
+        <div class="main-grid">
+            <div class="card">
+                <div class="card-title">
+                    <div class="card-title-icon">🏚️</div>
+                    실시간 시뮬레이션
+                </div>
+                <div class="scene" id="scene">
+                    <div class="volcano-bg"></div>
+                    <div id="ashParticles"></div>
+                    <div id="dustContainer"></div>
+
+                    <div class="status-badge status-safe" id="statusSafe">✅ 안전 (SF≥1.0)</div>
+                    <div class="status-badge status-caution" id="statusCaution" style="display:none;">⚡ 주의</div>
+                    <div class="status-badge status-warning" id="statusWarning" style="display:none;">⚠️ 위험 (SF&lt;1.0)</div>
+                    <div class="status-badge status-danger" id="statusDanger" style="display:none;">🚨 붕괴임박</div>
+
+                    <div class="scene-info-overlay">
+                        <div class="scene-info-title">📊 실시간 데이터</div>
+                        
+                        <!-- 두께 하나만 표시 -->
+                        <div class="thickness-main">
+                            <div class="thickness-main-value">
+                                <span id="thicknessValue">0</span><span class="unit">mm</span>
+                            </div>
+                            <div class="thickness-main-label">🌧️ 화산재 두께</div>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-row-label">📊 하중</span>
+                            <span class="info-row-value"><span id="loadValue">0.00</span><span class="unit">kN/m²</span></span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-row-label">⚖️ 무게</span>
+                            <span class="info-row-value"><span id="loadDetail">0</span><span class="unit">kg/m²</span></span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-row-label">🏗️ 설계한계</span>
+                            <span class="info-row-value">2.21<span class="unit">kN/m²</span></span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-row-label">📐 경사각</span>
+                            <span class="info-row-value"><span id="angleValue">0</span><span class="unit">°</span></span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-row-label">📐 tanθ / μ</span>
+                            <span class="info-row-value"><span id="tanMuRatio">0.000</span><span class="unit">/ 0.625</span></span>
+                        </div>
+                        <div class="sf-display">
+                            <div class="sf-label">안전율 (SF)</div>
+                            <div class="sf-value sf-safe" id="sfValue">∞</div>
+                        </div>
+                    </div>
+
+                    <div class="shelter" id="shelter">
+                        <div class="roof-container">
+                            <svg class="roof-svg" id="roofSvg" viewBox="0 0 380 120" preserveAspectRatio="none">
+                                <defs>
+                                    <linearGradient id="roofGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#7a7a8a"/>
+                                        <stop offset="50%" stop-color="#5a5a6a"/>
+                                        <stop offset="100%" stop-color="#4a4a5a"/>
+                                    </linearGradient>
+                                    <linearGradient id="ashGrad1" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#d0d0d0" stop-opacity="0.97"/>
+                                        <stop offset="40%" stop-color="#a8a8a8" stop-opacity="0.97"/>
+                                        <stop offset="100%" stop-color="#707070" stop-opacity="0.97"/>
+                                    </linearGradient>
+                                    <linearGradient id="ashGrad2" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#b8b8b8" stop-opacity="0.9"/>
+                                        <stop offset="100%" stop-color="#787878" stop-opacity="0.9"/>
+                                    </linearGradient>
+                                    <linearGradient id="ashGrad3" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#a0a0a0" stop-opacity="0.8"/>
+                                        <stop offset="100%" stop-color="#686868" stop-opacity="0.8"/>
+                                    </linearGradient>
+                                    <filter id="ashNoise">
+                                        <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" result="noise"/>
+                                        <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.12 0" in="noise" result="coloredNoise"/>
+                                        <feBlend in="SourceGraphic" in2="coloredNoise" mode="multiply"/>
+                                    </filter>
+                                </defs>
+                                <path id="roofShape" fill="url(#roofGrad)" stroke="#3a3a4a" stroke-width="2"/>
+                                <path id="ashLayer1" fill="url(#ashGrad1)" filter="url(#ashNoise)"/>
+                                <path id="ashLayer2" fill="url(#ashGrad2)" filter="url(#ashNoise)" opacity="0.8"/>
+                                <path id="ashLayer3" fill="url(#ashGrad3)" filter="url(#ashNoise)" opacity="0.6"/>
+                                <path id="ashHighlight" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <div class="shelter-body" id="shelterBody">
+                            <div class="cracks-overlay" id="cracksOverlay"></div>
+                            <div class="vent"></div>
+                            <div class="window left"></div>
+                            <div class="window right"></div>
+                            <div class="door"></div>
+                        </div>
+                    </div>
+
+                    <div id="debrisContainer"></div>
+                    <div class="ground"></div>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <div class="slider-card">
+                    <div class="card-title" style="margin-bottom: 12px;">
+                        <div class="card-title-icon">🎛️</div>
+                        시뮬레이션 제어
+                    </div>
+                    
+                    <div class="select-group">
+                        <span class="select-label">📐 지붕 경사각 (박공지붕)</span>
+                        <div class="select-buttons">
+                            <button class="select-btn active" data-angle="0" onclick="setAngle(0)">0°<br>평지붕</button>
+                            <button class="select-btn" data-angle="15" onclick="setAngle(15)">15°</button>
+                            <button class="select-btn" data-angle="25" onclick="setAngle(25)">25°</button>
+                            <button class="select-btn" data-angle="30" onclick="setAngle(30)">30°</button>
+                            <button class="select-btn" data-angle="35" onclick="setAngle(35)">35°<br>권장</button>
+                            <button class="select-btn" data-angle="45" onclick="setAngle(45)">45°</button>
+                        </div>
+                    </div>
+
+                    <div class="slider-value-display">
+                        <span id="thicknessValue2">0</span> <span>mm</span>
+                    </div>
+                    <div class="slider-sublabel">🌧️ 수직으로 내린 화산재 두께</div>
+                    <input type="range" id="thicknessSlider" min="0" max="300" value="0" step="5">
+                    
+                    <div class="progress-section">
+                        <div class="progress-labels">
+                            <span>0mm</span><span>100mm</span><span>150mm</span><span>250mm</span><span>300mm</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                            <div class="progress-marker" style="left: 33.3%" data-label="주의"></div>
+                            <div class="progress-marker" style="left: 50%" data-label="한계"></div>
+                            <div class="progress-marker" style="left: 83.3%" data-label="붕괴"></div>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-reset" onclick="resetSimulation()">🔄 초기화</button>
+                        <button class="btn btn-auto" id="autoBtn" onclick="toggleAutoPlay()">▶️ 자동 시뮬</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <div class="card-title-icon">📋</div>
+                        화산재 하중표 (젖은 화산재 1,500kg/m³)
+                    </div>
+                    <div class="data-table-wrapper">
+                        <table class="data-table" id="dataTable">
+                            <thead>
+                                <tr>
+                                    <th>두께</th>
+                                    <th>하중 (kN/m²)</th>
+                                    <th>무게 (kg/m²)</th>
+                                    <th>상태</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr data-thickness="50"><td>50mm</td><td>0.73</td><td>74 kg</td><td>✅ 안전</td></tr>
+                                <tr data-thickness="100"><td>100mm</td><td>1.47</td><td>150 kg</td><td>✅ 안전</td></tr>
+                                <tr data-thickness="150"><td>150mm</td><td>2.21</td><td>225 kg</td><td>⚠️ 한계</td></tr>
+                                <tr data-thickness="200"><td>200mm</td><td>2.94</td><td>300 kg</td><td>🚨 위험</td></tr>
+                                <tr data-thickness="250"><td>250mm</td><td>3.68</td><td>375 kg</td><td>🚨 매우위험</td></tr>
+                                <tr data-thickness="300"><td>300mm</td><td>4.41</td><td>450 kg</td><td>💥 붕괴</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <div class="card-title-icon">📖</div>
+                        안전 가이드 (USGS 기준)
+                    </div>
+                    <div class="guide-grid" style="grid-template-columns: 1fr;">
+                        <div class="guide-card safe">
+                            <div class="guide-card-title">✅ 안전 (SF ≥ 1.0)</div>
+                            <div class="guide-card-desc">설계 하중 2.21 kN/m² 이내. USGS 권장 제거 시점: 100~150mm</div>
+                            <div class="guide-card-range">젖은 재: ~150mm</div>
+                        </div>
+                        <div class="guide-card caution">
+                            <div class="guide-card-title">⚡ 주의 (경사 35° 이상)</div>
+                            <div class="guide-card-desc">tan35°=0.700 > μ(0.625)로 화산재가 미끄러져 쌓임 감소. 하현재 힘 62% 감소</div>
+                            <div class="guide-card-range">경사각 ≥ 35° 권장</div>
+                        </div>
+                        <div class="guide-card danger">
+                            <div class="guide-card-title">🚨 위험 (SF &lt; 1.0)</div>
+                            <div class="guide-card-desc">장경간(>5m) 평지붕은 75% 손상. 와렌 트러스+중간 기둥으로 휨모멘트 1/4 감소</div>
+                            <div class="guide-card-range">150mm 초과 시 위험</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function createStars() {
+            const c = document.getElementById('stars');
+            for (let i = 0; i < 80; i++) {
+                const s = document.createElement('div');
+                s.className = 'star';
+                s.style.left = Math.random() * 100 + '%';
+                s.style.top = Math.random() * 60 + '%';
+                s.style.animationDelay = Math.random() * 3 + 's';
+                s.style.animationDuration = (2 + Math.random() * 3) + 's';
+                s.style.opacity = 0.2 + Math.random() * 0.5;
+                c.appendChild(s);
+            }
+        }
+
+        function createAshParticles() {
+            const c = document.getElementById('ashParticles');
+            c.innerHTML = '';
+            const colors = ['dark', 'medium', 'light'];
+            const totalParticles = 70;
+            
+            for (let i = 0; i < totalParticles; i++) {
+                const isChunk = Math.random() < 0.12;
+                const p = document.createElement('div');
+                
+                if (isChunk) {
+                    p.className = 'ash-particle chunk';
+                    const size = 6 + Math.random() * 12;
+                    p.style.width = size + 'px';
+                    p.style.height = (size * 0.75) + 'px';
+                } else {
+                    p.className = 'ash-particle ' + colors[Math.floor(Math.random() * colors.length)];
+                    const size = 1 + Math.random() * 3.5;
+                    p.style.width = size + 'px';
+                    p.style.height = size + 'px';
+                }
+                
+                p.style.left = Math.random() * 100 + '%';
+                p.style.top = (-10 - Math.random() * 40) + 'px';
+                
+                const driftX = (Math.random() - 0.3) * 70;
+                const driftX2 = driftX + (Math.random() - 0.5) * 35;
+                p.style.setProperty('--drift-x', driftX + 'px');
+                p.style.setProperty('--drift-x2', driftX2 + 'px');
+                
+                const duration = isChunk ? (5 + Math.random() * 5) : (4 + Math.random() * 6);
+                const delay = Math.random() * 10;
+                p.style.animationDuration = duration + 's';
+                p.style.animationDelay = delay + 's';
+                
+                c.appendChild(p);
+            }
+        }
+
+        const dustParticles = [];
+        let dustAnimationId = null;
+
+        function createDustParticles() {
+            const container = document.getElementById('dustContainer');
+            container.innerHTML = '';
+            dustParticles.length = 0;
+            
+            const count = 60;
+            const sceneWidth = container.offsetWidth || 700;
+            const sceneHeight = 540;
+            
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.className = 'dust-particle';
+                
+                const size = 1 + Math.random() * 2.5;
+                el.style.width = size + 'px';
+                el.style.height = size + 'px';
+                
+                const gray = 60 + Math.floor(Math.random() * 60);
+                const r = gray + Math.floor(Math.random() * 10);
+                const g = gray + Math.floor(Math.random() * 8);
+                const b = gray - 5 + Math.floor(Math.random() * 5);
+                const opacity = 0.15 + Math.random() * 0.35;
+                el.style.background = `rgba(${r}, ${g}, ${b}, ${opacity})`;
+                
+                if (size > 2) el.style.filter = 'blur(0.5px)';
+                
+                container.appendChild(el);
+                
+                dustParticles.push({
+                    el,
+                    x: Math.random() * sceneWidth,
+                    y: Math.random() * sceneHeight,
+                    baseX: Math.random() * sceneWidth,
+                    baseY: Math.random() * sceneHeight,
+                    phase: Math.random() * Math.PI * 2,
+                    phaseSpeed: 0.003 + Math.random() * 0.008,
+                    wanderRadius: 15 + Math.random() * 30,
+                    size
+                });
+            }
+            
+            if (!dustAnimationId) animateDust();
+        }
+
+        function animateDust() {
+            const time = Date.now() * 0.001;
+            
+            dustParticles.forEach(p => {
+                p.phase += p.phaseSpeed;
+                
+                const wanderX = Math.sin(p.phase) * p.wanderRadius;
+                const wanderY = Math.cos(p.phase * 0.7 + 1) * p.wanderRadius * 0.5;
+                
+                p.x = p.baseX + wanderX + Math.sin(time * 0.1 + p.phase) * 5;
+                p.y = p.baseY + wanderY + Math.cos(time * 0.08 + p.phase) * 3;
+                
+                if (p.x < -20) p.baseX += 700;
+                if (p.x > 720) p.baseX -= 700;
+                if (p.y < -20) p.baseY += 540;
+                if (p.y > 560) p.baseY -= 540;
+                
+                p.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+            });
+            
+            dustAnimationId = requestAnimationFrame(animateDust);
+        }
+
+        function updateRoofShape(angle) {
+            const roofShape = document.getElementById('roofShape');
+            const svgWidth = 380;
+            const svgHeight = 120;
+            const roofBottom = svgHeight;
+            const roofLeft = 20;
+            const roofRight = svgWidth - 20;
+            const roofWidth = roofRight - roofLeft;
+            const centerX = (roofLeft + roofRight) / 2;
+            
+            if (angle === 0) {
+                const roofHeight = 20;
+                const d = `M ${roofLeft} ${roofBottom - roofHeight} L ${roofRight} ${roofBottom - roofHeight} L ${roofRight} ${roofBottom} L ${roofLeft} ${roofBottom} Z`;
+                roofShape.setAttribute('d', d);
+            } else {
+                const halfWidth = roofWidth / 2;
+                const roofHeight = halfWidth * Math.tan(angle * Math.PI / 180);
+                const maxRoofHeight = 110;
+                const actualRoofHeight = Math.min(roofHeight, maxRoofHeight);
+                const peakY = roofBottom - actualRoofHeight;
+                
+                const d = `M ${roofLeft} ${roofBottom} L ${centerX} ${peakY} L ${roofRight} ${roofBottom} Z`;
+                roofShape.setAttribute('d', d);
+            }
+        }
+
+        // ===== 보고서 공식 기반 쌓임 계수 계산 =====
+        function calcAccumulationFactor(angle) {
+            const angleRad = angle * Math.PI / 180;
+            const cosTheta = Math.cos(angleRad);
+            const sinTheta = Math.sin(angleRad);
+            const tanTheta = Math.tan(angleRad);
+            const mu = 0.625;
+            
+            let accumulationRatio;
+            let isSliding;
+            
+            if (angle === 0) {
+                accumulationRatio = 1.0;
+                isSliding = false;
+            } else if (tanTheta <= mu) {
+                accumulationRatio = cosTheta;
+                isSliding = false;
+            } else {
+                accumulationRatio = mu * cosTheta * cosTheta / sinTheta;
+                isSliding = true;
+            }
+            
+            return {
+                total: accumulationRatio,
+                cosTheta: cosTheta,
+                sinTheta: sinTheta,
+                tanTheta: tanTheta,
+                mu: mu,
+                isSliding: isSliding
+            };
+        }
+
+        function updateAshShape(accumulatedThickness, angle) {
+            const maxThickness = 300;
+            const maxAshPx = 80;
+            const ashHeight = (accumulatedThickness / maxThickness) * maxAshPx;
+            const svgWidth = 380;
+            const svgHeight = 120;
+            const roofBottom = svgHeight;
+            const roofLeft = 20;
+            const roofRight = svgWidth - 20;
+            const roofWidth = roofRight - roofLeft;
+            const centerX = (roofLeft + roofRight) / 2;
+            
+            if (accumulatedThickness <= 0) {
+                document.getElementById('ashLayer1').setAttribute('d', '');
+                document.getElementById('ashLayer2').setAttribute('d', '');
+                document.getElementById('ashLayer3').setAttribute('d', '');
+                document.getElementById('ashHighlight').setAttribute('d', '');
+                return;
+            }
+            
+            const seed = Math.floor(accumulatedThickness / 5);
+            const seededRandom = (n) => {
+                const x = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453;
+                return x - Math.floor(x);
+            };
+            
+            const numPoints = 30;
+            
+            if (angle === 0) {
+                const roofTop = roofBottom - 20;
+                
+                const layer1 = [];
+                for (let i = 0; i <= numPoints; i++) {
+                    const t = i / numPoints;
+                    const x = roofLeft + t * roofWidth;
+                    const baseCurve = Math.pow(Math.sin(t * Math.PI), 0.8);
+                    const noise = (seededRandom(i) - 0.5) * 6;
+                    const y = roofTop - ashHeight * baseCurve + noise;
+                    layer1.push({x, y});
+                }
+                
+                const layer2 = [];
+                for (let i = 0; i <= numPoints; i++) {
+                    const t = i / numPoints;
+                    const x = roofLeft + t * roofWidth;
+                    const baseCurve = Math.pow(Math.sin(t * Math.PI), 0.8);
+                    const noise = (seededRandom(i + 100) - 0.5) * 5;
+                    const y = roofTop - ashHeight * 0.82 * baseCurve + noise;
+                    layer2.push({x, y});
+                }
+                
+                const layer3 = [];
+                for (let i = 0; i <= numPoints; i++) {
+                    const t = i / numPoints;
+                    const x = roofLeft + t * roofWidth;
+                    const baseCurve = Math.pow(Math.sin(t * Math.PI), 0.8);
+                    const noise = (seededRandom(i + 200) - 0.5) * 4;
+                    const y = roofTop - ashHeight * 0.65 * baseCurve + noise;
+                    layer3.push({x, y});
+                }
+                
+                const createPath = (points) => {
+                    if (points.length === 0) return '';
+                    let d = `M ${roofLeft} ${roofTop}`;
+                    d += ` L ${points[0].x} ${points[0].y}`;
+                    for (let i = 1; i < points.length - 1; i++) {
+                        const xc = (points[i].x + points[i + 1].x) / 2;
+                        const yc = (points[i].y + points[i + 1].y) / 2;
+                        d += ` Q ${points[i].x} ${points[i].y} ${xc} ${yc}`;
+                    }
+                    const last = points[points.length - 1];
+                    d += ` L ${last.x} ${last.y}`;
+                    d += ` L ${roofRight} ${roofTop}`;
+                    d += ' Z';
+                    return d;
+                };
+                
+                const createHighlight = (points) => {
+                    if (points.length === 0) return '';
+                    let d = `M ${points[0].x} ${points[0].y}`;
+                    for (let i = 1; i < points.length - 1; i++) {
+                        const xc = (points[i].x + points[i + 1].x) / 2;
+                        const yc = (points[i].y + points[i + 1].y) / 2;
+                        d += ` Q ${points[i].x} ${points[i].y} ${xc} ${yc}`;
+                    }
+                    const last = points[points.length - 1];
+                    d += ` L ${last.x} ${last.y}`;
+                    return d;
+                };
+                
+                document.getElementById('ashLayer1').setAttribute('d', createPath(layer1));
+                document.getElementById('ashLayer2').setAttribute('d', createPath(layer2));
+                document.getElementById('ashLayer3').setAttribute('d', createPath(layer3));
+                document.getElementById('ashHighlight').setAttribute('d', createHighlight(layer1));
+            } else {
+                const halfWidth = roofWidth / 2;
+                const roofPeakHeight = halfWidth * Math.tan(angle * Math.PI / 180);
+                const maxRoofHeight = 110;
+                const actualPeakHeight = Math.min(roofPeakHeight, maxRoofHeight);
+                const peakY = roofBottom - actualPeakHeight;
+                
+                const ashThicknessPx = ashHeight * 0.5;
+                
+                const scaleFactors = [1.0, 0.75, 0.5];
+                const layerIds = ['ashLayer1', 'ashLayer2', 'ashLayer3'];
+                
+                scaleFactors.forEach((scale, idx) => {
+                    const scaledAshThickness = ashThicknessPx * scale;
+                    const topPoints = [];
+                    const bottomPoints = [];
+                    
+                    for (let i = 0; i <= numPoints; i++) {
+                        const t = i / numPoints;
+                        let x, roofY, normalX, normalY;
+                        
+                        if (t <= 0.5) {
+                            const lt = t * 2;
+                            x = roofLeft + lt * halfWidth;
+                            roofY = roofBottom - lt * actualPeakHeight;
+                            const slopeLen = Math.sqrt(halfWidth * halfWidth + actualPeakHeight * actualPeakHeight);
+                            normalX = -actualPeakHeight / slopeLen;
+                            normalY = -halfWidth / slopeLen;
+                        } else {
+                            const rt = (t - 0.5) * 2;
+                            x = centerX + rt * halfWidth;
+                            roofY = peakY + rt * actualPeakHeight;
+                            const slopeLen = Math.sqrt(halfWidth * halfWidth + actualPeakHeight * actualPeakHeight);
+                            normalX = actualPeakHeight / slopeLen;
+                            normalY = -halfWidth / slopeLen;
+                        }
+                        
+                        const noise = (seededRandom(i + idx * 50) - 0.5) * 3;
+                        const ashOffset = scaledAshThickness + noise;
+                        
+                        topPoints.push({
+                            x: x + normalX * ashOffset,
+                            y: roofY + normalY * ashOffset
+                        });
+                        bottomPoints.push({x: x, y: roofY});
+                    }
+                    
+                    const createSlopedPath = (topPts, bottomPts) => {
+                        if (topPts.length === 0) return '';
+                        let d = `M ${bottomPts[0].x} ${bottomPts[0].y}`;
+                        d += ` L ${topPts[0].x} ${topPts[0].y}`;
+                        for (let i = 1; i < topPts.length - 1; i++) {
+                            const xc = (topPts[i].x + topPts[i + 1].x) / 2;
+                            const yc = (topPts[i].y + topPts[i + 1].y) / 2;
+                            d += ` Q ${topPts[i].x} ${topPts[i].y} ${xc} ${yc}`;
+                        }
+                        const lastTop = topPts[topPts.length - 1];
+                        d += ` L ${lastTop.x} ${lastTop.y}`;
+                        d += ` L ${bottomPts[bottomPts.length - 1].x} ${bottomPts[bottomPts.length - 1].y}`;
+                        for (let i = bottomPts.length - 2; i >= 0; i--) {
+                            d += ` L ${bottomPts[i].x} ${bottomPts[i].y}`;
+                        }
+                        d += ' Z';
+                        return d;
+                    };
+                    
+                    document.getElementById(layerIds[idx]).setAttribute('d', createSlopedPath(topPoints, bottomPoints));
+                });
+                
+                const highlightPoints = [];
+                for (let i = 0; i <= numPoints; i++) {
+                    const t = i / numPoints;
+                    let x, roofY, normalX, normalY;
+                    
+                    if (t <= 0.5) {
+                        const lt = t * 2;
+                        x = roofLeft + lt * halfWidth;
+                        roofY = roofBottom - lt * actualPeakHeight;
+                        const slopeLen = Math.sqrt(halfWidth * halfWidth + actualPeakHeight * actualPeakHeight);
+                        normalX = -actualPeakHeight / slopeLen;
+                        normalY = -halfWidth / slopeLen;
+                    } else {
+                        const rt = (t - 0.5) * 2;
+                        x = centerX + rt * halfWidth;
+                        roofY = peakY + rt * actualPeakHeight;
+                        const slopeLen = Math.sqrt(halfWidth * halfWidth + actualPeakHeight * actualPeakHeight);
+                        normalX = actualPeakHeight / slopeLen;
+                        normalY = -halfWidth / slopeLen;
+                    }
+                    
+                    const noise = (seededRandom(i + 500) - 0.5) * 3;
+                    const ashOffset = ashThicknessPx + noise;
+                    
+                    highlightPoints.push({
+                        x: x + normalX * ashOffset,
+                        y: roofY + normalY * ashOffset
+                    });
+                }
+                
+                const createHighlightPath = (topPts) => {
+                    if (topPts.length === 0) return '';
+                    let d = `M ${topPts[0].x} ${topPts[0].y}`;
+                    for (let i = 1; i < topPts.length - 1; i++) {
+                        const xc = (topPts[i].x + topPts[i + 1].x) / 2;
+                        const yc = (topPts[i].y + topPts[i + 1].y) / 2;
+                        d += ` Q ${topPts[i].x} ${topPts[i].y} ${xc} ${yc}`;
+                    }
+                    const last = topPts[topPts.length - 1];
+                    d += ` L ${last.x} ${last.y}`;
+                    return d;
+                };
+                
+                document.getElementById('ashHighlight').setAttribute('d', createHighlightPath(highlightPoints));
+            }
+        }
+
+        let currentCrackLevel = 0;
+
+        function generateCracks(level) {
+            if (level === currentCrackLevel) return;
+            currentCrackLevel = level;
+            
+            const overlay = document.getElementById('cracksOverlay');
+            overlay.innerHTML = '';
+            
+            if (level === 0) return;
+            
+            let cracks = [];
+            
+            if (level >= 1) {
+                cracks = [
+                    [160, 10, 80, 85, 2.5], [160, 10, 60, 110, 2], [160, 10, 55, 60, 2],
+                    [160, 10, 40, 150, 1.5], [160, 10, 35, 30, 1.5],
+                    [160, 50, 30, 130, 1.2], [160, 50, 25, 45, 1.2],
+                    [160, 80, 20, 100, 1], [160, 80, 18, 70, 1],
+                ];
+            }
+            
+            if (level >= 2) {
+                cracks = cracks.concat([
+                    [80, 15, 70, 90, 2], [80, 15, 50, 120, 1.8], [80, 15, 40, 60, 1.5],
+                    [80, 60, 35, 100, 1.2], [80, 60, 25, 50, 1], [80, 90, 20, 80, 1],
+                    [240, 15, 70, 85, 2], [240, 15, 50, 115, 1.8], [240, 15, 40, 55, 1.5],
+                    [240, 60, 35, 95, 1.2], [240, 60, 25, 45, 1], [240, 90, 20, 75, 1],
+                    [160, 10, 90, 95, 2.5], [160, 10, 70, 130, 2], [160, 10, 65, 50, 2],
+                    [160, 100, 30, 110, 1.2], [160, 100, 25, 70, 1.2],
+                    [160, 130, 20, 90, 1], [160, 130, 18, 100, 1],
+                ]);
+            }
+            
+            if (level >= 3) {
+                cracks = cracks.concat([
+                    [40, 20, 60, 85, 1.8], [40, 20, 45, 110, 1.5], [40, 20, 35, 60, 1.2],
+                    [40, 70, 30, 95, 1], [40, 70, 22, 50, 1],
+                    [280, 20, 60, 90, 1.8], [280, 20, 45, 115, 1.5], [280, 20, 35, 65, 1.2],
+                    [280, 70, 30, 100, 1], [280, 70, 22, 55, 1],
+                    [120, 10, 75, 88, 2], [120, 10, 55, 115, 1.8], [120, 10, 45, 62, 1.5],
+                    [120, 50, 40, 95, 1.2], [120, 50, 30, 55, 1], [120, 100, 25, 85, 1],
+                    [200, 10, 75, 92, 2], [200, 10, 55, 118, 1.8], [200, 10, 45, 68, 1.5],
+                    [200, 50, 40, 98, 1.2], [200, 50, 30, 58, 1], [200, 100, 25, 88, 1],
+                    [100, 200, 50, 270, 1.5], [100, 200, 40, 300, 1.2],
+                    [160, 200, 55, 275, 1.8], [160, 200, 45, 260, 1.5], [160, 200, 35, 290, 1.2],
+                    [220, 200, 50, 265, 1.5], [220, 200, 40, 295, 1.2],
+                    [60, 80, 50, 0, 1.2], [60, 80, 40, 180, 1],
+                    [200, 120, 60, 0, 1.2], [200, 120, 50, 180, 1],
+                    [100, 160, 45, 0, 1], [100, 160, 35, 180, 1],
+                ]);
+            }
+            
+            cracks.forEach((crack, index) => {
+                const [x, y, length, angle, width] = crack;
+                const segments = Math.max(1, Math.floor(length / 15));
+                const segLength = length / segments;
+                
+                let currentX = x;
+                let currentY = y;
+                let currentAngle = angle;
+                
+                for (let s = 0; s < segments; s++) {
+                    const seg = document.createElement('div');
+                    seg.className = 'crack-line';
+                    
+                    const angleVariation = (Math.sin(index * 7 + s * 3) * 12);
+                    const segAngle = currentAngle + angleVariation;
+                    const segRad = (segAngle * Math.PI) / 180;
+                    
+                    const segEndX = currentX + Math.cos(segRad) * segLength;
+                    const segEndY = currentY + Math.sin(segRad) * segLength;
+                    
+                    const segDx = segEndX - currentX;
+                    const segDy = segEndY - currentY;
+                    const segActualLength = Math.sqrt(segDx * segDx + segDy * segDy);
+                    const segRotation = Math.atan2(segDy, segDx) * 180 / Math.PI;
+                    
+                    seg.style.left = currentX + 'px';
+                    seg.style.top = currentY + 'px';
+                    seg.style.width = segActualLength + 'px';
+                    seg.style.height = width + 'px';
+                    seg.style.setProperty('--rot', segRotation + 'deg');
+                    seg.style.transform = `rotate(${segRotation}deg) scaleX(0)`;
+                    
+                    const delay = (index * 0.015 + s * 0.02);
+                    seg.style.animationDelay = delay + 's';
+                    seg.style.animationDuration = '0.2s';
+                    
+                    overlay.appendChild(seg);
+                    
+                    currentX = segEndX;
+                    currentY = segEndY;
+                    currentAngle = segAngle;
+                }
+            });
+        }
+
+        let currentAngle = 0;
+        const MU = 0.625;
+        const DENSITY = 1500;
+
+        const CAUTION_MM = 100;
+        const LIMIT_MM = 150;
+        const DANGER_MM = 200;
+        const CRITICAL_MM = 250;
+        const LIMIT_LOAD = 2.21;
+
+        let autoPlayInterval = null;
+        let autoPlayDirection = 1;
+        let currentThickness = 0;
+        let isCollapsed = false;
+
+        const slider = document.getElementById('thicknessSlider');
+        const thicknessValue = document.getElementById('thicknessValue');
+        const thicknessValue2 = document.getElementById('thicknessValue2');
+        const shelter = document.getElementById('shelter');
+        const statusSafe = document.getElementById('statusSafe');
+        const statusCaution = document.getElementById('statusCaution');
+        const statusWarning = document.getElementById('statusWarning');
+        const statusDanger = document.getElementById('statusDanger');
+        const loadValue = document.getElementById('loadValue');
+        const loadDetail = document.getElementById('loadDetail');
+        const sfValue = document.getElementById('sfValue');
+        const angleValue = document.getElementById('angleValue');
+        const tanMuRatio = document.getElementById('tanMuRatio');
+        const progressFill = document.getElementById('progressFill');
+        const scene = document.getElementById('scene');
+
+        function setAngle(angle) {
+            currentAngle = angle;
+            document.querySelectorAll('[data-angle]').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.angle) === angle);
+            });
+            angleValue.textContent = angle;
+            updateRoofShape(angle);
+            updateSimulation(currentThickness);
+        }
+
+        function fallenToAccumulated(fallen, angle) {
+            const factor = calcAccumulationFactor(angle);
+            return {
+                accumulated: fallen * factor.total,
+                factor: factor
+            };
+        }
+
+        function calculateLoad(accumulatedThickness) {
+            const load = (accumulatedThickness / 1000) * DENSITY * 9.81 / 1000;
+            const kg = (accumulatedThickness / 1000) * DENSITY;
+            return { load, kg };
+        }
+
+        function calculateSF(load) {
+            if (load === 0) return Infinity;
+            return LIMIT_LOAD / load;
+        }
+
+        function hideAllStatus() {
+            statusSafe.style.display = 'none';
+            statusCaution.style.display = 'none';
+            statusWarning.style.display = 'none';
+            statusDanger.style.display = 'none';
+        }
+
+        function showStatus(el) {
+            hideAllStatus();
+            el.style.display = 'block';
+        }
+
+        function getCrackLevel(sf, accumulatedThickness) {
+            if (sf < 0.7 || accumulatedThickness >= CRITICAL_MM) return 3;
+            if (sf < 0.85 || accumulatedThickness >= DANGER_MM) return 2;
+            if (sf < 1.0 || accumulatedThickness >= LIMIT_MM) return 1;
+            return 0;
+        }
+
+        function updateSimulation(fallenThickness) {
+            currentThickness = fallenThickness;
+            
+            // 보고서 공식 기반: 내린 양 → 쌓인 양 (시각적 두께만 차이)
+            const { accumulated, factor } = fallenToAccumulated(fallenThickness, currentAngle);
+            
+            // UI 업데이트 (숫자는 내린 양만 표시)
+            thicknessValue.textContent = fallenThickness;
+            thicknessValue2.textContent = fallenThickness;
+            
+            // tanθ / μ 비율 표시
+            tanMuRatio.textContent = factor.tanTheta.toFixed(3);
+            
+            // 하중 계산 (쌓인 두께 기준 - 시각적 두께에 반영됨)
+            const { load, kg } = calculateLoad(accumulated);
+            const sf = calculateSF(load);
+            
+            // 화산재 시각화 (쌓인 두께 기준 - 경사각에 따라 두께 차이 발생)
+            updateAshShape(accumulated, currentAngle);
+            
+            const progress = (accumulated / 300) * 100;
+            progressFill.style.width = Math.min(100, progress) + '%';
+            
+            loadValue.textContent = load.toFixed(2);
+            loadDetail.textContent = kg.toFixed(0);
+            
+            if (sf === Infinity) {
+                sfValue.textContent = '∞';
+                sfValue.className = 'sf-value sf-safe';
+            } else {
+                sfValue.textContent = sf.toFixed(2);
+                sfValue.className = 'sf-value ' + (sf >= 1.0 ? 'sf-safe' : 'sf-danger');
+            }
+            
+            updateTableHighlight(accumulated);
+            hideAllStatus();
+            scene.classList.remove('shake-light', 'shake-medium', 'shake-heavy');
+            
+            const crackLevel = getCrackLevel(sf, accumulated);
+            
+            if (factor.isSliding && fallenThickness > 50) createSlidingAsh();
+            
+            if (sf < 0.7 || accumulated >= CRITICAL_MM) {
+                showStatus(statusDanger);
+                generateCracks(crackLevel);
+                scene.classList.add('shake-heavy');
+                if (accumulated >= CRITICAL_MM + 10 && !isCollapsed) collapseBuilding();
+            } else if (sf < 0.85 || accumulated >= DANGER_MM) {
+                showStatus(statusWarning);
+                generateCracks(crackLevel);
+                scene.classList.add('shake-medium');
+                if (isCollapsed) restoreBuilding();
+            } else if (sf < 1.0 || accumulated >= LIMIT_MM) {
+                showStatus(statusWarning);
+                generateCracks(crackLevel);
+                scene.classList.add('shake-light');
+                if (isCollapsed) restoreBuilding();
+            } else if (accumulated >= CAUTION_MM) {
+                showStatus(statusCaution);
+                generateCracks(crackLevel);
+                if (isCollapsed) restoreBuilding();
+            } else {
+                showStatus(statusSafe);
+                generateCracks(crackLevel);
+                if (isCollapsed) restoreBuilding();
+            }
+        }
+
+        function createSlidingAsh() {
+            if (Math.random() > 0.3) return;
+            const shelterEl = document.getElementById('shelter');
+            const sceneEl = document.getElementById('scene');
+            const shelterRect = shelterEl.getBoundingClientRect();
+            const sceneRect = sceneEl.getBoundingClientRect();
+            
+            const slidingAsh = document.createElement('div');
+            slidingAsh.className = 'sliding-ash';
+            slidingAsh.style.width = (8 + Math.random() * 15) + 'px';
+            slidingAsh.style.height = (6 + Math.random() * 10) + 'px';
+            slidingAsh.style.background = 'rgba(120, 115, 105, 0.7)';
+            slidingAsh.style.borderRadius = '30% 70% 50% 50% / 50% 30% 70% 50%';
+            slidingAsh.style.left = (shelterRect.left - sceneRect.left + 50 + Math.random() * 200) + 'px';
+            slidingAsh.style.top = (shelterRect.top - sceneRect.top + 20) + 'px';
+            slidingAsh.style.setProperty('--slide-x', (100 + Math.random() * 100) + 'px');
+            
+            sceneEl.appendChild(slidingAsh);
+            setTimeout(() => slidingAsh.remove(), 1500);
+        }
+
+        function updateTableHighlight(accumulatedThickness) {
+            const rows = document.querySelectorAll('#dataTable tbody tr');
+            rows.forEach(row => {
+                const rt = parseInt(row.dataset.thickness);
+                row.classList.remove('active-safe', 'active-caution', 'active-warning', 'active-danger');
+                
+                if (Math.abs(accumulatedThickness - rt) <= 12) {
+                    const { load } = calculateLoad(rt);
+                    const sf = calculateSF(load);
+                    
+                    if (sf < 0.7) row.classList.add('active-danger');
+                    else if (sf < 1.0) row.classList.add('active-warning');
+                    else if (rt >= CAUTION_MM) row.classList.add('active-caution');
+                    else row.classList.add('active-safe');
+                }
+            });
+        }
+
+        function collapseBuilding() {
+            isCollapsed = true;
+            shelter.classList.add('collapsed');
+            scene.classList.remove('shake-light', 'shake-medium', 'shake-heavy');
+            createDebris();
+        }
+
+        function createDebris() {
+            const container = document.getElementById('debrisContainer');
+            container.innerHTML = '';
+            const shelterRect = shelter.getBoundingClientRect();
+            const sceneRect = scene.getBoundingClientRect();
+            for (let i = 0; i < 30; i++) {
+                const d = document.createElement('div');
+                d.className = 'debris show';
+                d.style.left = (shelterRect.left - sceneRect.left + Math.random() * shelterRect.width) + 'px';
+                d.style.top = (shelterRect.top - sceneRect.top + Math.random() * shelterRect.height * 0.6) + 'px';
+                d.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+                d.style.setProperty('--dy', (100 + Math.random() * 200) + 'px');
+                d.style.setProperty('--rot', (Math.random() * 1080 - 540) + 'deg');
+                d.style.width = (15 + Math.random() * 30) + 'px';
+                d.style.height = (15 + Math.random() * 30) + 'px';
+                d.style.background = ['#5a5a6a', '#4a4a5a', '#7a7a8a', '#3a3a4a', '#6a6a7a'][Math.floor(Math.random() * 5)];
+                d.style.borderRadius = Math.random() > 0.5 ? '50%' : '3px';
+                container.appendChild(d);
+            }
+        }
+
+        function restoreBuilding() {
+            isCollapsed = false;
+            shelter.classList.remove('collapsed');
+            document.getElementById('debrisContainer').innerHTML = '';
+        }
+
+        function resetSimulation() {
+            slider.value = 0;
+            currentCrackLevel = 0;
+            updateSimulation(0);
+            restoreBuilding();
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                document.getElementById('autoBtn').textContent = '▶️ 자동 시뮬';
+                document.getElementById('autoBtn').classList.remove('playing');
+            }
+        }
+
+        function toggleAutoPlay() {
+            const btn = document.getElementById('autoBtn');
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                btn.textContent = '▶️ 자동 시뮬';
+                btn.classList.remove('playing');
+            } else {
+                btn.textContent = '⏸️ 일시정지';
+                btn.classList.add('playing');
+                if (currentThickness >= 300) currentThickness = 0;
+                autoPlayInterval = setInterval(() => {
+                    currentThickness += autoPlayDirection * 2;
+                    if (currentThickness >= 300) { currentThickness = 300; autoPlayDirection = -1; }
+                    else if (currentThickness <= 0) { currentThickness = 0; autoPlayDirection = 1; }
+                    slider.value = currentThickness;
+                    updateSimulation(currentThickness);
+                }, 80);
+            }
+        }
+
+        slider.addEventListener('input', (e) => updateSimulation(parseInt(e.target.value)));
+
+        createStars();
+        createAshParticles();
+        createDustParticles();
+        updateRoofShape(0);
+        updateSimulation(0);
+    </script>
+</body>
+</html>

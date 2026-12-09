@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화산재 대응 체계 시뮬레이터</title>
+<style>
+:root{
+  --bg:#f2f0eb; --panel:#fff; --ink:#1d2126; --muted:#666b72; --line:#e3dfd7;
+  --ash:#6f6862; --lava:#e0552b; --teal:#0e8a8c; --tealsoft:#dcefee;
+  --sulf:#d29b0c; --so2:#7457d4; --hf:#d23f78; --ok:#22915a; --bad:#d4372f; --navy:#2b3a55;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 36px}
+h1{font-size:clamp(21px,2.6vw,30px);margin:0;letter-spacing:-.025em;line-height:1.25}
+h1 em{font-style:normal;color:var(--lava)}
+.sub{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.5}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;margin:12px 0 12px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px 7px 7px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:7px}
+.tab i{font-style:normal;display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:var(--bg);font-size:12px}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab.on i{background:var(--lava);color:#fff}
+.view{display:none}
+.view.on{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,1fr);gap:14px;align-items:start}
+.view.single.on{display:block}
+@media(max-width:900px){.view.on{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stage{padding:10px;display:flex;justify-content:center;align-items:center;min-height:240px;position:sticky;top:10px}
+@media(max-width:900px){.stage{position:static;padding:4px}}
+canvas{display:block}
+.side{display:flex;flex-direction:column;gap:12px}
+.kicker{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--lava)}
+h2{font-size:19px;margin:4px 0 8px;letter-spacing:-.02em;line-height:1.38}
+h3{font-size:14.5px;margin:0 0 8px}
+p{margin:0 0 8px;line-height:1.62;font-size:14.5px}
+p:last-child{margin-bottom:0}
+.muted{color:var(--muted)}
+.ctl{margin:12px 0 0}
+.ctl .t{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;margin-bottom:6px;gap:8px}
+.ctl .t output{color:var(--teal);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--teal);margin:0}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;padding:8px 6px;border-radius:8px;font-family:inherit;font-weight:700;font-size:13px;line-height:1.25;color:var(--muted);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.13)}
+.seg button:disabled{opacity:.45;cursor:default}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 13px;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink)}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.point{background:#fff5f0;border:1px solid #f4d2c4;border-radius:14px;padding:13px 15px;font-size:14px;line-height:1.65}
+.point b{color:var(--lava)}
+.note{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:10px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:7px 9px;border:1px solid var(--line);border-radius:9px;cursor:pointer;user-select:none}
+.chk input{margin:0;accent-color:var(--ink)}
+.dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.dot.ring{background:transparent!important;border:2.5px solid}
+.res{display:grid;grid-template-columns:auto 1fr 54px;gap:8px 10px;align-items:center;font-size:13px}
+.res .nm{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
+.bar{height:11px;background:var(--bg);border-radius:6px;overflow:hidden}
+.bar>span{display:block;height:100%;border-radius:6px;transition:width .35s}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat>div{background:var(--bg);border-radius:10px;padding:10px}
+.stat .k{font-size:12px;color:var(--muted);font-weight:700;line-height:1.35}
+.stat .v{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:3px}
+.tl{position:relative;margin-top:8px;padding:20px 0 20px}
+.tl-row{display:flex;align-items:center;height:32px}
+.tl-lab{width:86px;flex:0 0 86px;font-size:12.5px;font-weight:700}
+.tl-track{position:relative;flex:1;height:16px;background:var(--bg);border-radius:8px;overflow:hidden}
+.tl-bar{position:absolute;left:0;top:0;bottom:0;border-radius:8px;transition:width .2s}
+.tl-mark{position:absolute;top:16px;bottom:18px;width:0;border-left:2px dashed var(--lava)}
+.tl-mark span{position:absolute;top:-17px;font-size:11px;font-weight:800;white-space:nowrap;color:var(--lava)}
+.tl-mark.l span{right:4px}
+.tl-mark.r span{left:4px}
+.tl-now{position:absolute;top:16px;bottom:18px;width:2px;background:var(--ink);border-radius:2px}
+.tl-axis{position:absolute;left:86px;right:0;bottom:0;height:16px;font-size:10.5px;color:var(--muted)}
+.tl-axis span{position:absolute;transform:translateX(-50%)}
+.verdict{display:grid;gap:6px;margin-top:4px}
+.verdict div{font-size:13px;line-height:1.6;padding:8px 10px;border-radius:9px;background:var(--bg)}
+.ok{color:var(--ok);font-weight:700} .badc{color:var(--bad);font-weight:700}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:14px}
+@media(max-width:1050px){.flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.flow{grid-template-columns:1fr}}
+.step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;position:relative;display:flex;flex-direction:column;gap:6px}
+@media(min-width:1051px){.step:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);font-weight:800;color:#b9b2a7}}
+.step .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.step h4{margin:2px 0 0;font-size:15.5px;letter-spacing:-.01em}
+.step p{font-size:13px;margin:0;color:var(--muted);line-height:1.55;flex:1}
+.phase{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;font-size:12px;font-weight:800}
+.phase span{padding:4px 11px;border-radius:999px}
+ul.todo{margin:6px 0 0;padding-left:18px;line-height:1.8;font-size:14px}
+footer{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.65}
+.kbd{font-size:11px;border:1px solid #cfcac1;border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>화산재 대응 체계 시뮬레이터 <em>· 필터 하나가 아니라 체계</em></h1>
+  <div class="sub">사전 비축 → 관측·경보에 따른 배부 → 사용자 보호 → 폐필터 회수·처리. 각 단계를 직접 조작하며 설명할 수 있습니다.</div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-v="scen"><i>0</i>도달 시나리오</button>
+  <button class="tab" data-v="filt"><i>1</i>보호 범위 (입자·기체)</button>
+  <button class="tab" data-v="fit"><i>2</i>밀착·호흡 저항</button>
+  <button class="tab" data-v="rec"><i>3</i>폐필터 회수·처리</button>
+  <button class="tab" data-v="sum"><i>✓</i>전체 대응 체계</button>
+</nav>
+
+<!-- ============ 0. 시나리오 ============ -->
+<section class="view on" id="v-scen">
+  <div class="card stage"><canvas id="cv-scen"></canvas></div>
+  <div class="side">
+    <div class="card">
+      <div class="kicker">문제 상황</div>
+      <h2>분화 후에 보호구를 준비하면 늦을 수 있다</h2>
+      <p>기존 연구의 특정 북동풍 시나리오에서는 화산재가 <b>서울에 약 9시간</b>, <b>서남해안에 약 15시간</b> 이내에 도달할 수 있다고 제시했습니다.</p>
+      <p class="muted" style="font-size:13px">※ 실제 도달 시간을 예측한 값이 아니라, 준비할 시간이 얼마나 짧은지 보여 주는 사례입니다.</p>
+      <div class="ctl">
+        <div class="t"><span>분화 후 경과 시간</span><output id="o-time">0.0시간</output></div>
+        <input type="range" id="r-time" min="0" max="18" step="0.1" value="0">
+        <div class="row" style="margin-top:10px"><button class="btn dark" id="b-play">▶ 재생</button><button class="btn" id="b-reset">처음으로</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>보호구가 사람에게 닿는 시점 비교</h3>
+      <div class="ctl" style="margin-top:4px">
+        <div class="t"><span>지도에 표시할 대응 방식</span></div>
+        <div class="seg" id="s-mode"><button data-v="after">분화 후 준비</button><button data-v="pre" class="on">사전 비축 + 경보 시 배부</button></div>
+      </div>
+      <div class="ctl">
+        <div class="t"><span>분화 후 조달·수송·배부 소요 <span class="muted">(가정)</span></span><output id="o-after">24시간</output></div>
+        <input type="range" id="r-after" min="4" max="36" step="1" value="24">
+      </div>
+      <div class="ctl">
+        <div class="t"><span>비축품 거점 배부 소요 <span class="muted">(가정)</span></span><output id="o-pre">3시간</output></div>
+        <input type="range" id="r-pre" min="1" max="12" step="0.5" value="3">
+      </div>
+      <div class="tl" id="tl"></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="note">두 가지 소요 시간은 비교를 위해 직접 바꿔 볼 수 있는 <b>가정값</b>입니다. 9시간·15시간만 기존 연구 시나리오에서 가져온 값입니다.</div>
+    </div>
+    <div class="point"><b>제안</b>&nbsp; 보호구를 <b>사전에 비축</b>하고, 실제 관측과 경보에 따라 <b>배부·회수 거점</b>을 운영한다.</div>
+  </div>
+</section>
+
+<!-- ============ 1. 필터 보호 범위 ============ -->
+<section class="view" id="v-filt">
+  <div class="card stage"><canvas id="cv-filt"></canvas></div>
+  <div class="side">
+    <div class="card">
+      <div class="kicker">대응 체계 ①</div>
+      <h2>입자와 기체를 구분해 필터의 보호 범위 정하기</h2>
+      <p>화산재와 황산염 에어로졸은 <b>입자용 필터</b>로 포집할 수 있지만, 이산화황·불화수소 같은 <b>유해가스</b>에는 물질에 맞는 별도의 흡착·반응재가 필요합니다.</p>
+      <div class="legend" id="lg"></div>
+      <div class="ctl"><div class="t"><span>가운데층(PP 일렉트렛) 정전기 세기</span><output id="o-charge">80%</output></div><input type="range" id="r-charge" min="0" max="100" value="80"></div>
+      <div class="ctl"><div class="t"><span>테두리 밀봉 구조</span></div><div class="seg" id="s-seal"><button data-v="1" class="on">밀봉</button><button data-v="0">밀봉 없음 (틈)</button></div></div>
+      <div class="ctl"><div class="t"><span>유해가스 흡착·반응층</span></div><div class="seg" id="s-gas"><button data-v="0" class="on">없음 (입자 필터 우선)</button><button data-v="1">함께 넣어 보기</button></div></div>
+    </div>
+    <div class="card">
+      <div class="row between"><h3 style="margin:0">물질별 포집률</h3><button class="btn" id="b-freset">다시 측정</button></div>
+      <div class="res" id="res" style="margin-top:12px"></div>
+      <div id="leakline" class="muted" style="font-size:12.5px;margin-top:8px"></div>
+      <div class="res" style="margin-top:14px">
+        <span class="nm">호흡 저항</span><div class="bar"><span id="m-res" style="width:40%;background:#8a8f96"></span></div><span class="num" id="m-res-t">기준</span>
+        <span class="nm">필터 무게</span><div class="bar"><span id="m-wt" style="width:36%;background:#8a8f96"></span></div><span class="num" id="m-wt-t">기준</span>
+      </div>
+      <div class="note">가운데층 섬유는 정전기를 띠고 있어, 섬유를 아주 촘촘하게 만들지 않아도 작은 입자를 <b>정전기적 인력</b>으로 끌어당겨 붙잡습니다. 정전기 세기를 0으로 낮춰 차이를 비교해 보세요. 테두리 밀봉은 틈으로 새는 공기를 줄이고, 교체할 때 테두리만 잡으면 되어 오염된 여과재를 직접 만지지 않게 해 줍니다. <br>※ 포집률·저항·무게는 원리를 보여 주는 모식값이며 측정값이 아닙니다.</div>
+    </div>
+    <div class="point"><b>설계 판단</b>&nbsp; 두 기능을 한 필터에 넣으면 무게와 호흡 저항이 늘어날 수 있어, 장거리 이동한 화산재에 대응하는 <b>3층 입자 필터</b>를 우선 설계하고 유해가스 대응은 <b>별도 과제</b>로 남겼다.</div>
+  </div>
+</section>
+
+<!-- ============ 2. 밀착·호흡 저항 ============ -->
+<section class="view" id="v-fit">
+  <div class="card stage"><canvas id="cv-fit"></canvas></div>
+  <div class="side">
+    <div class="card">
+      <div class="kicker">대응 체계 ②</div>
+      <h2>얼굴 밀착과 호흡 저항을 함께 고려하기</h2>
+      <p>어린이 중형의 얼굴 너비×길이는 성인 기준의 <b>약 67.2%</b>입니다. 하지만 여과면적까지 같은 비율로 줄이면, 같은 양의 공기가 좁은 면적을 지나야 해서 호흡 저항이 커질 수 있습니다.</p>
+      <div class="ctl"><div class="t"><span>사용자</span></div><div class="seg" id="s-user"><button data-v="adult">성인 기준</button><button data-v="child" class="on">어린이 중형</button></div></div>
+      <div class="ctl"><div class="t"><span>얼굴에 닿는 테두리</span></div><div class="seg" id="s-rim"><button data-v="fit">사용자에 맞춤</button><button data-v="adult" class="on">성인용 그대로</button></div></div>
+      <div class="ctl"><div class="t"><span>여과면적</span></div><div class="seg" id="s-area"><button data-v="shrink" class="on">얼굴 비율로 축소<br><small>154.6 cm²</small></button><button data-v="std">성인 기준<br><small>230 cm²</small></button><button data-v="big">확대 면적형<br><small>276 cm²</small></button></div></div>
+      <div class="ctl"><div class="t"><span>호흡량 <span class="muted">(성인 안정 호흡 = 1.0)</span></span><output id="o-q">1.00</output></div><input type="range" id="r-q" min="0.5" max="1.5" step="0.05" value="1"></div>
+    </div>
+    <div class="card">
+      <div class="stat">
+        <div><div class="k">얼굴 크기 (너비×길이)</div><div class="v" id="f-face">67.2%</div></div>
+        <div><div class="k">여과면적</div><div class="v" id="f-area">154.6 cm²</div></div>
+        <div><div class="k">공기 통과 속도 (상대값)</div><div class="v" id="f-vel">×1.49</div></div>
+        <div><div class="k">테두리 밀착</div><div class="v" id="f-seal">틈 발생</div></div>
+      </div>
+      <div class="note">통과 속도 = 호흡량 × 230 ÷ 여과면적 (성인 기준형·호흡량 1.0을 1로 둔 상대값). 면적이 넓을수록 같은 양의 공기가 천천히 지나간다는 단순 비례 관계만 반영했습니다. <b>실제 호흡 저항이 얼마나 달라지는지는 추가 검증이 필요합니다.</b><br>어린이의 호흡량이 성인보다 적다면? 호흡량 슬라이더를 낮춰 비교해 볼 수 있습니다.</div>
+    </div>
+    <div class="point"><b>제안</b>&nbsp; 얼굴에 닿는 <b>테두리는 사용자에 맞추고</b>, <b>여과면적은 별도로 검토</b>한다. 비교안으로 성인 기준 230 cm²의 1.2배인 <b>확대 면적형(276 cm²)</b>을 제안했다.</div>
+  </div>
+</section>
+
+<!-- ============ 3. 회수·처리 ============ -->
+<section class="view" id="v-rec">
+  <div class="card stage"><canvas id="cv-rec"></canvas></div>
+  <div class="side">
+    <div class="card">
+      <div class="kicker">대응 체계 ③</div>
+      <h2>폐필터의 회수와 처리까지 고려하기</h2>
+      <p>필터가 화산재를 걸러 내도 오염물질은 필터에 남습니다. 예를 들어 불소 성분이 묻은 필터를 세척하면 그 성분이 <b>폐수로 옮겨 갈 수 있습니다.</b></p>
+      <div class="ctl"><div class="t"><span>필터 교체 장소·동선</span></div><div class="seg" id="s-route"><button data-v="oneway" class="on">관리 구역 일방향</button><button data-v="living">생활 공간에서 바로</button></div></div>
+      <div class="ctl"><div class="t"><span>관리 구역 공기 흐름</span></div><div class="seg" id="s-air"><button data-v="sep" class="on">생활 공간과 분리</button><button data-v="mix">분리 안 함</button></div></div>
+      <div class="ctl"><div class="t"><span>반납된 폐필터 처리</span></div><div class="seg" id="s-waste"><button data-v="seal" class="on">밀폐 보관 → 전문 처리</button><button data-v="wash">대피소에서 세척</button></div></div>
+    </div>
+    <div class="card">
+      <div class="row between"><h3 style="margin:0">결과 (누적, 모식적 개수)</h3><button class="btn" id="b-rreset">다시 시작</button></div>
+      <div class="stat" style="margin-top:12px;grid-template-columns:1fr 1fr 1fr">
+        <div><div class="k">생활 공간으로 퍼진 먼지</div><div class="v" id="r-living" style="color:var(--bad)">0</div></div>
+        <div><div class="k">폐수로 옮겨 간 오염물질</div><div class="v" id="r-water" style="color:var(--hf)">0</div></div>
+        <div><div class="k">밀폐 보관 후 인계한 폐필터</div><div class="v" id="r-handed" style="color:var(--teal)">0</div></div>
+      </div>
+      <div class="note"><span class="dot ring" style="border-color:var(--lava);vertical-align:-1px"></span> 사용한 필터를 낀 사람 &nbsp; <span class="dot ring" style="border-color:var(--teal);vertical-align:-1px"></span> 새 필터로 교체한 사람 &nbsp; <span class="dot" style="background:#8a7f76;vertical-align:-1px"></span> 교체 중 떨어지는 화산재 먼지 &nbsp; <span class="dot" style="background:var(--hf);vertical-align:-1px"></span> 불소 성분이 섞인 폐수<br>※ 움직임과 개수는 개념을 보여 주기 위한 모식적 표현입니다.</div>
+    </div>
+    <div class="point"><b>제안</b>&nbsp; 생활·급식 공간과 공기 흐름을 분리한 관리 구역에서 <b>새 필터 수령 → 안전한 장소에서 교체 → 폐필터 반납</b>의 일방향 동선. 반납된 필터는 <b>세척하지 않고 밀폐 용기에 임시 보관</b>한 뒤 <b>전문 처리시설로 인계</b>해 2차 오염 위험을 줄인다.</div>
+  </div>
+</section>
+
+<!-- ============ 전체 체계 ============ -->
+<section class="view single" id="v-sum">
+  <div class="card">
+    <div class="kicker">정리</div>
+    <h2 style="font-size:23px">필터 하나가 아니라, 화산재의 이동을 고려한 대응 체계</h2>
+    <p class="muted">사전 비축부터 사용자 보호, 폐필터 회수까지 하나로 이어집니다. 카드의 버튼을 누르면 해당 시뮬레이션으로 이동합니다.</p>
+    <div class="phase"><span style="background:#fde9e1;color:#b8401c">분화 전 · 준비</span><span style="background:#dcefee;color:#0b6e70">분화 후 · 보호</span><span style="background:#e4e8f2;color:#33466e">사용 후 · 회수</span></div>
+    <div class="flow">
+      <div class="step"><div class="n" style="background:var(--lava)">1</div><h4>사전 비축</h4><p>도달까지 시간이 짧을 수 있으므로 분화 전에 보호구를 미리 비축</p><button class="btn" data-go="scen">시나리오 보기 →</button></div>
+      <div class="step"><div class="n" style="background:var(--lava)">2</div><h4>관측·경보 → 거점 운영</h4><p>실제 관측과 경보에 따라 배부·회수 거점을 연다</p><button class="btn" data-go="scen">시간 비교 →</button></div>
+      <div class="step"><div class="n" style="background:var(--teal)">3</div><h4>3층 입자 필터</h4><p>바깥층 보호 · 가운데층 PP 일렉트렛 정전기 포집 · 안쪽층 지지 + 테두리 밀봉</p><button class="btn" data-go="filt">보호 범위 →</button></div>
+      <div class="step"><div class="n" style="background:var(--teal)">4</div><h4>밀착 + 여과면적</h4><p>테두리는 사용자에 맞추고, 여과면적은 별도 검토 (확대 면적형 1.2배)</p><button class="btn" data-go="fit">밀착·호흡 →</button></div>
+      <div class="step"><div class="n" style="background:var(--navy)">5</div><h4>일방향 교체 동선</h4><p>관리 구역에서 새 필터 수령 → 교체 → 폐필터 반납</p><button class="btn" data-go="rec">동선 보기 →</button></div>
+      <div class="step"><div class="n" style="background:var(--navy)">6</div><h4>밀폐 보관 → 전문 처리</h4><p>대피소에서 세척하지 않고 밀폐 용기에 보관 후 전문 처리시설로 인계</p><button class="btn" data-go="rec">처리 보기 →</button></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>남은 과제</h3>
+    <ul class="todo">
+      <li>이산화황·불화수소 등 <b>유해가스</b>에 맞는 흡착·반응재 설계 (입자 필터와 별도)</li>
+      <li>여과면적에 따라 <b>실제 호흡 저항</b>이 얼마나 달라지는지 추가 검증</li>
+    </ul>
+  </div>
+</section>
+
+<footer>※ 화면 속 수치 중 서울 약 9시간·서남해안 약 15시간(기존 연구의 특정 북동풍 시나리오), 67.2%, 230 cm², 1.2배는 탐구에서 제시한 값입니다. 그 밖의 움직임과 비율은 개념을 보여 주기 위한 모식적 표현이며 실제 측정값이 아닙니다. &nbsp;키보드 <span class="kbd">←</span> <span class="kbd">→</span> 로 탭을 넘길 수 있습니다.</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const FONT='"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif';
+const F=(px,w)=>`${w||500} ${px}px ${FONT}`;
+const TAU=Math.PI*2;
+function rr(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function poly(c,pts){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();}
+function txt(c,s,x,y,font,col,align,halo){c.font=font;c.textAlign=align||'left';c.textBaseline='alphabetic';if(halo){c.lineWidth=4;c.strokeStyle=halo;c.lineJoin='round';c.strokeText(s,x,y);}c.fillStyle=col;c.fillText(s,x,y);}
+function arrow(c,x1,y1,x2,y2,col,w,head){c.strokeStyle=col;c.fillStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();const a=Math.atan2(y2-y1,x2-x1),h=head||10;c.beginPath();c.moveTo(x2+Math.cos(a)*2,y2+Math.sin(a)*2);c.lineTo(x2-Math.cos(a-0.45)*h,y2-Math.sin(a-0.45)*h);c.lineTo(x2-Math.cos(a+0.45)*h,y2-Math.sin(a+0.45)*h);c.closePath();c.fill();}
+function seg(id,cb){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.v);});}
+
+function fitCanvas(sim){
+  const cv=sim.cv,host=cv.parentElement,cs=getComputedStyle(host);
+  const pw=host.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  if(pw<=0)return;
+  const maxH=Math.max(300,Math.min(sim.maxH||700,window.innerHeight*0.82));
+  let w=pw,h=w*sim.LH/sim.LW;
+  if(h>maxH){h=maxH;w=h*sim.LW/sim.LH;}
+  const dpr=Math.min(2.5,window.devicePixelRatio||1);
+  cv.style.width=w+'px';cv.style.height=h+'px';
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  sim.ctx=cv.getContext('2d');
+  sim.ctx.setTransform(cv.width/sim.LW,0,0,cv.height/sim.LH,0,0);
+}
+
+/* =====================================================
+   0. 도달 시나리오
+   ===================================================== */
+const scen={LW:400,LH:660,maxH:780,cv:$('#cv-scen')};
+(function(){
+  const LW=scen.LW,LH=scen.LH;
+  const P=(lon,lat)=>[20+(lon-123.8)*50,18+(42.9-lat)*63.5];
+  const border=[[123.8,40.05],[124.35,39.95],[124.9,40.45],[125.5,40.75],[126.0,41.0],[126.6,41.6],[127.2,41.5],[127.9,41.45],[128.2,41.45],[128.05,42.0],[128.6,42.05],[129.2,42.25],[129.7,42.45],[130.0,42.9],[130.3,42.6],[130.68,42.3]];
+  const east=[[130.3,42.2],[129.85,41.8],[129.65,41.3],[129.2,40.7],[128.85,40.4],[128.2,40.0],[127.65,39.78],[127.45,39.45],[127.45,39.15],[127.8,38.9],[128.35,38.5],[128.62,38.18],[128.95,37.76],[129.15,37.45],[129.42,36.98],[129.42,36.45],[129.57,36.07],[129.45,35.6],[129.2,35.2],[129.05,35.08],[128.6,34.9],[128.05,34.86],[127.65,34.66],[127.25,34.55],[126.85,34.42],[126.45,34.32],[126.3,34.6],[126.4,34.85],[126.3,35.2],[126.5,35.6],[126.6,36.0],[126.52,36.4],[126.15,36.65],[126.2,36.95],[126.75,37.05],[126.62,37.4],[126.5,37.72],[126.12,37.75],[125.72,37.98],[125.25,37.75],[124.85,38.05],[124.75,38.25],[125.1,38.6],[125.35,38.75],[125.05,39.2],[124.72,39.55]];
+  const pen=[...border.slice(1),...east].map(a=>P(a[0],a[1]));
+  const cont=[...border,[131.3,42.55],[131.3,43.3],[123.5,43.3],[123.5,40.1]].map(a=>P(a[0],a[1]));
+  const JEJU=P(126.55,33.38);
+  const S=P(128.08,42.0),SEO=P(126.98,37.57),SWC=P(126.39,34.81);
+  const ux0=SWC[0]-S[0],uy0=SWC[1]-S[1],L=Math.hypot(ux0,uy0),ux=ux0/L,uy=uy0/L,nx=-uy,ny=ux;
+  const dS=(SEO[0]-S[0])*ux+(SEO[1]-S[1])*uy,dM=L;
+  const front=t=>t<=9?dS*t/9:dS+(dM-dS)*(t-9)/6;
+  const halfW=s=>9+0.17*s;
+  let t=0,playing=false,clock=0,mode='pre',after=24,pre=3;
+  const dots=Array.from({length:340},()=>({p:Math.random(),r:Math.random()+Math.random()-1,sp:rand(.6,1.1),sz:rand(.7,2),ph:rand(0,6.3)}));
+  const TMAX=36,LABW=86;
+  const pos=v=>`calc(${LABW}px + (100% - ${LABW}px) * ${v/TMAX})`;
+
+  $('#tl').innerHTML=
+    `<div class="tl-row"><span class="tl-lab">분화 후 준비</span><div class="tl-track"><div class="tl-bar" id="barA" style="background:#bdb5aa"></div></div></div>`+
+    `<div class="tl-row"><span class="tl-lab">사전 비축</span><div class="tl-track"><div class="tl-bar" id="barB" style="background:var(--teal)"></div></div></div>`+
+    `<div class="tl-mark l" style="left:${pos(9)}"><span>서울 9h</span></div>`+
+    `<div class="tl-mark r" style="left:${pos(15)}"><span>서남해안 15h</span></div>`+
+    `<div class="tl-now" id="tlnow"></div>`+
+    `<div class="tl-axis">${[0,6,12,18,24,30,36].map(v=>`<span style="left:${v/TMAX*100}%">${v}h</span>`).join('')}</div>`;
+
+  const fmt=v=>Number.isInteger(v)?String(v):v.toFixed(1);
+  function verdict(){
+    const one=d=>d<0?`<span class="ok">도달 ${fmt(-d)}시간 전 배부 ✓</span>`:d===0?`<span class="badc">도달과 동시에 배부</span>`:`<span class="badc">도달 ${fmt(d)}시간 뒤 배부 ✕</span>`;
+    $('#verdict').innerHTML=[['서울',9],['서남해안',15]].map(([n,a])=>
+      `<div><b>${n}</b> <span class="muted">(약 ${a}시간)</span><br>분화 후 준비 → ${one(after-a)}<br>사전 비축 → ${one(pre-a)}</div>`).join('');
+  }
+  function updTL(){$('#barA').style.width=(after/TMAX*100)+'%';$('#barB').style.width=(pre/TMAX*100)+'%';$('#tlnow').style.left=pos(t);}
+  function syncTime(){$('#r-time').value=t;$('#o-time').textContent=t.toFixed(1)+'시간';updTL();}
+  function setPlay(v){playing=v;$('#b-play').textContent=v?'❚❚ 일시정지':'▶ 재생';}
+  $('#b-play').onclick=()=>{if(!playing&&t>=18)t=0;setPlay(!playing);};
+  $('#b-reset').onclick=()=>{t=0;setPlay(false);syncTime();};
+  $('#r-time').oninput=e=>{t=+e.target.value;setPlay(false);syncTime();};
+  seg('#s-mode',v=>{mode=v;});
+  $('#r-after').oninput=e=>{after=+e.target.value;$('#o-after').textContent=after+'시간';updTL();verdict();};
+  $('#r-pre').oninput=e=>{pre=+e.target.value;$('#o-pre').textContent=fmt(pre)+'시간';updTL();verdict();};
+  updTL();verdict();syncTime();
+
+  scen.step=dt=>{clock+=dt;if(playing){t=Math.min(18,t+dt*1.5);if(t>=18)setPlay(false);syncTime();}};
+
+  function city(c,pt,name,arr){
+    const [x,y]=pt,reached=t>=arr,readyT=mode==='pre'?pre:after,ready=t>=readyT;
+    if(reached){const g=Math.min(1,(t-arr)/1.5);c.beginPath();c.arc(x,y,8+16*g,0,TAU);c.fillStyle='rgba(80,72,66,.28)';c.fill();}
+    c.beginPath();c.arc(x,y,6.5,0,TAU);c.fillStyle=reached?'#5c544f':'#fff';c.fill();c.lineWidth=2.5;c.strokeStyle=reached?'#e0552b':'#1d2126';c.stroke();
+    const bw=134,bh=58,bx=x-14-bw,by=y-bh/2;
+    c.save();c.shadowColor='rgba(0,0,0,.12)';c.shadowBlur=6;rr(c,bx,by,bw,bh,9);c.fillStyle='rgba(255,255,255,.96)';c.fill();c.restore();
+    rr(c,bx,by,bw,bh,9);c.lineWidth=1;c.strokeStyle=reached?'#e0552b':'#ddd6cc';c.stroke();
+    txt(c,name,bx+10,by+19,F(14,800),'#1d2126');
+    txt(c,reached?`화산재 도달 (약 ${arr}h)`:`약 ${arr}시간 후 도달`,bx+10,by+35,F(11,600),reached?'#c2441f':'#666b72');
+    let s,col;
+    if(ready){s='■ 보호구 배부 완료';col='#0e8a8c';}
+    else if(reached){s='✕ 보호구 없이 노출';col='#d4372f';}
+    else{s='… 보호구 준비 중';col='#8a8f96';}
+    txt(c,s,bx+10,by+50,F(11,800),col);
+  }
+
+  scen.draw=()=>{
+    const c=scen.ctx;if(!c)return;
+    c.fillStyle='#dbe7ed';c.fillRect(0,0,LW,LH);
+    c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;
+    for(let lon=124;lon<=131;lon++){const x=P(lon,0)[0];c.beginPath();c.moveTo(x,0);c.lineTo(x,LH);c.stroke();}
+    for(let lat=34;lat<=42;lat++){const y=P(0,lat)[1];c.beginPath();c.moveTo(0,y);c.lineTo(LW,y);c.stroke();}
+    poly(c,cont);c.fillStyle='#e6e0d4';c.fill();
+    poly(c,pen);c.fillStyle='#fbf9f4';c.fill();c.strokeStyle='#b5ab9c';c.lineWidth=1.2;c.stroke();
+    c.beginPath();c.ellipse(JEJU[0],JEJU[1],19,9.5,0,0,TAU);c.fillStyle='#fbf9f4';c.fill();c.stroke();
+    txt(c,'동해',P(130.4,36.8)[0],P(130.4,36.8)[1],F(13,700),'#8aa4b3','center');
+    txt(c,'서해',P(124.9,36.2)[0],P(124.9,36.2)[1],F(13,700),'#8aa4b3','center');
+    txt(c,'제주',JEJU[0],JEJU[1]+4,F(10,700),'#9b9285','center');
+
+    // 화산재 구름
+    const f=front(t);
+    if(f>0.5){
+      const steps=44,left=[],right=[];
+      for(let i=0;i<=steps;i++){const s=f*i/steps,w=halfW(s)*(0.86+0.14*Math.sin(s*0.05+clock*1.3)),cx=S[0]+ux*s,cy=S[1]+uy*s;left.push([cx+nx*w,cy+ny*w]);right.push([cx-nx*w,cy-ny*w]);}
+      const k=halfW(f)*0.7,Lf=left[steps],Rf=right[steps];
+      c.beginPath();c.moveTo(S[0],S[1]);left.forEach(p=>c.lineTo(p[0],p[1]));
+      c.bezierCurveTo(Lf[0]+ux*k,Lf[1]+uy*k,Rf[0]+ux*k,Rf[1]+uy*k,Rf[0],Rf[1]);
+      for(let i=steps;i>=0;i--)c.lineTo(right[i][0],right[i][1]);
+      c.closePath();
+      const g=c.createLinearGradient(S[0],S[1],S[0]+ux*f,S[1]+uy*f);
+      g.addColorStop(0,'rgba(78,70,64,.55)');g.addColorStop(1,'rgba(110,100,94,.2)');
+      c.fillStyle=g;c.fill();
+      for(const d of dots){
+        const ph=(d.p+clock*0.06*d.sp)%1,s=f*Math.pow(ph,0.85),w=halfW(s)*0.9;
+        const lat=d.r*w+Math.sin(clock*1.5+d.ph)*2;
+        const x=S[0]+ux*s+nx*lat,y=S[1]+uy*s+ny*lat;
+        c.globalAlpha=0.6*(1-Math.pow(ph,3));c.beginPath();c.arc(x,y,d.sz,0,TAU);c.fillStyle='#4a423d';c.fill();
+      }
+      c.globalAlpha=1;
+    }
+    // 바람
+    arrow(c,354,176,328,300,'rgba(43,74,102,.75)',4,13);
+    txt(c,'북동풍',332,226,F(12,800),'#2b4a66','right');
+    txt(c,'(시나리오)',332,241,F(10,600),'#5f7a8f','right');
+    // 분화 지점
+    c.beginPath();c.moveTo(S[0],S[1]-9);c.lineTo(S[0]+9,S[1]+7);c.lineTo(S[0]-9,S[1]+7);c.closePath();c.fillStyle='#e0552b';c.fill();c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke();
+    txt(c,'백두산',S[0]+13,S[1]+5,F(13,800),'#b8401c','left','rgba(255,255,255,.9)');
+    city(c,SEO,'서울',9);
+    city(c,SWC,'서남해안',15);
+    // 시간
+    txt(c,'분화 후',390,588,F(12,700),'#5f7a8f','right');
+    txt(c,t.toFixed(1)+'시간',390,620,F(30,800),'#1d2126','right');
+    txt(c,mode==='pre'?'지도: 사전 비축 + 경보 시 배부':'지도: 분화 후 준비',390,640,F(10.5,700),mode==='pre'?'#0e8a8c':'#8a7f72','right');
+    txt(c,'※ 기존 연구의 특정 북동풍 시나리오 값 · 실제 예측 아님',10,654,F(10,600),'#5f7a8f');
+  };
+})();
+
+/* =====================================================
+   1. 필터 보호 범위
+   ===================================================== */
+const filt={LW:720,LH:440,maxH:620,cv:$('#cv-filt')};
+(function(){
+  const LW=filt.LW,LH=filt.LH,Y0=70,Y1=370,GAP=14;
+  const XO=[290,318],XM=[318,388],XI=[388,410],XG=[410,446];
+  const T={
+    ash:{r:4,col:'#6f6862',name:'화산재',mech:0.33,elec:0.6,out:0.016,inn:0.004},
+    sulf:{r:2.3,col:'#d29b0c',name:'황산염 에어로졸',mech:0.06,elec:0.85,out:0.0018,inn:0.0012},
+    so2:{r:2.2,col:'#7457d4',name:'이산화황',gas:true},
+    hf:{r:2,col:'#d23f78',name:'불화수소',gas:true}};
+  const W={ash:.34,sulf:.36,so2:.15,hf:.15};
+  const st={charge:0.8,seal:true,gas:false,show:{ash:true,sulf:true,so2:true,hf:true}};
+  let parts=[],stuck=[],fibers=[],gran=[],cnt={ash:{cap:0,pass:0,leak:0},sulf:{cap:0,pass:0,leak:0},so2:{cap:0,pass:0,leak:0},hf:{cap:0,pass:0,leak:0}},acc=0,clock=0,uiT=0;
+  (function gen(){
+    let tries=0;
+    while(fibers.length<42&&tries<8000){tries++;const x=rand(XM[0]+6,XM[1]-6),y=rand(Y0+GAP+6,Y1-GAP-6);if(fibers.every(f=>Math.hypot(f.x-x,f.y-y)>16))fibers.push({x,y,r:3,s:fibers.length%2?1:-1});}
+    for(let i=0;i<120;i++)gran.push({x:rand(XG[0]+4,XG[1]-4),y:rand(Y0+4,Y1-4),r:rand(2.5,4.5)});
+  })();
+  function reset(){cnt={};for(const k in T)cnt[k]={cap:0,pass:0,leak:0};parts=[];stuck=[];for(let i=0;i<150;i++)filt.step(1/30);}
+
+  // 범례 + 체크
+  $('#lg').innerHTML=Object.keys(T).map(k=>`<label class="chk"><input type="checkbox" data-k="${k}" checked><span class="dot${T[k].gas?' ring':''}" style="background:${T[k].col};border-color:${T[k].col}"></span>${T[k].name}<span class="muted" style="font-size:11px;margin-left:auto">${T[k].gas?'기체':'입자'}</span></label>`).join('');
+  $('#lg').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){st.show[k]=e.target.checked;reset();}});
+  $('#r-charge').oninput=e=>{st.charge=e.target.value/100;$('#o-charge').textContent=e.target.value+'%';reset();};
+  seg('#s-seal',v=>{st.seal=v==='1';reset();});
+  seg('#s-gas',v=>{st.gas=v==='1';reset();updMeters();});
+  $('#b-freset').onclick=reset;
+  function updMeters(){
+    $('#m-res').style.width=(st.gas?74:40)+'%';$('#m-res').style.background=st.gas?'#d4372f':'#8a8f96';$('#m-res-t').textContent=st.gas?'증가 ↑':'기준';
+    $('#m-wt').style.width=(st.gas?72:36)+'%';$('#m-wt').style.background=st.gas?'#d4372f':'#8a8f96';$('#m-wt-t').textContent=st.gas?'증가 ↑':'기준';
+  }
+  updMeters();
+  setTimeout(reset,0);
+  function updRes(){
+    $('#res').innerHTML=Object.keys(T).map(k=>{
+      const n=cnt[k],tot=n.cap+n.pass,on=st.show[k];
+      const pct=tot?Math.round(n.cap/tot*100):0;
+      const val=!on?'—':tot<6?'…':pct+'%';
+      return `<span class="nm"><span class="dot${T[k].gas?' ring':''}" style="background:${T[k].col};border-color:${T[k].col}"></span>${T[k].name}</span><div class="bar"><span style="width:${on&&tot>=6?pct:0}%;background:${T[k].col}"></span></div><span class="num">${val}</span>`;
+    }).join('');
+    const leak=Object.values(cnt).reduce((a,b)=>a+b.leak,0);
+    $('#leakline').innerHTML=st.seal?'테두리가 밀봉되어 모든 공기가 여과층을 지납니다.':`<span class="badc">틈으로 걸러지지 않고 샌 입자·기체: ${leak}개</span>`;
+  }
+
+  function spawn(){
+    const keys=Object.keys(T).filter(k=>st.show[k]);if(!keys.length)return;
+    let tot=keys.reduce((a,k)=>a+W[k],0),r=Math.random()*tot,k=keys[0];
+    for(const kk of keys){r-=W[kk];if(r<=0){k=kk;break;}}
+    parts.push({k,x:-4,y:rand(Y0+4,Y1-4),leak:false,lastF:-1,done:false,dead:false});
+  }
+  function capture(p,f){
+    p.dead=true;cnt[p.k].cap++;
+    let x=p.x,y=p.y;
+    if(f){const a=Math.atan2(p.y-f.y,p.x-f.x),d=f.r+T[p.k].r*0.8;x=f.x+Math.cos(a)*d;y=f.y+Math.sin(a)*d;}
+    stuck.push({x,y,k:p.k});if(stuck.length>900)stuck.shift();
+  }
+  filt.step=dt=>{
+    clock+=dt;acc+=dt*40;while(acc>1){spawn();acc--;}
+    const xEnd=st.gas?XG[1]:XI[1],g0=Y0+GAP,g1=Y1-GAP;
+    for(const p of parts){
+      const t=T[p.k];
+      const inF=p.x>=XO[0]&&p.x<=xEnd;
+      const sp=(inF&&!p.leak)?55:90;
+      if(!st.seal&&!p.leak&&p.x>190&&p.x<XO[0]){
+        const gy=p.y<(Y0+Y1)/2?Y0+GAP/2:Y1-GAP/2,d=Math.abs(p.y-gy);
+        if(d<36)p.y+=(gy-p.y)*Math.min(1,dt*2.4*(1-d/36));
+      }
+      if(p.x<XO[0]&&p.x+sp*dt>=XO[0]&&!st.seal&&(p.y<g0||p.y>g1))p.leak=true;
+      p.y+=(Math.random()-.5)*(t.gas?110:16)*dt;
+      p.x+=sp*dt;
+      if(p.leak&&p.x>=XO[0]-2&&p.x<=xEnd+2){p.y=p.y<(Y0+Y1)/2?clamp(p.y,Y0+2,Y0+GAP-2):clamp(p.y,Y1-GAP+2,Y1-2);}
+      else if(inF){p.y=st.seal?clamp(p.y,Y0+2,Y1-2):clamp(p.y,g0+2,g1-2);}
+      else p.y=clamp(p.y,Y0+2,Y1-2);
+      if(!p.leak&&inF){
+        const step=sp*dt;
+        if(p.x<XO[1]){if(!t.gas&&Math.random()<1-Math.pow(1-t.out,step))capture(p);}
+        else if(p.x<XM[1]){if(!t.gas)mid(p,t,dt);}
+        else if(p.x<XI[1]){if(!t.gas&&Math.random()<1-Math.pow(1-t.inn,step))capture(p);}
+        else if(st.gas&&p.x<XG[1]){if(t.gas&&Math.random()<1-Math.pow(1-0.065,step))capture(p);}
+      }
+      if(!p.dead&&!p.done&&p.x>xEnd+4){p.done=true;cnt[p.k].pass++;if(p.leak)cnt[p.k].leak++;}
+    }
+    parts=parts.filter(p=>!p.dead&&p.x<LW+8);
+    uiT+=dt;if(uiT>.25){uiT=0;updRes();}
+  };
+  function mid(p,t,dt){
+    for(let i=0;i<fibers.length;i++){
+      const f=fibers[i],dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy);
+      if(d>40)continue;
+      const touch=f.r+t.r+0.5;
+      if(d<touch){
+        if(i===p.lastF)continue;
+        const pc=Math.min(0.97,t.mech+st.charge*t.elec);
+        if(Math.random()<pc){capture(p,f);return;}
+        p.lastF=i;p.y=f.y+(p.y<f.y?-1:1)*(touch+2.5);
+      }else if(st.charge>0&&i!==p.lastF){
+        const R=8+24*st.charge;
+        if(d<R){const a=st.charge*4000/(d*d+40);p.x+=dx/d*a*dt;p.y+=dy/d*a*dt;}
+      }
+    }
+  }
+  filt.draw=()=>{
+    const c=filt.ctx;if(!c)return;
+    const xEnd=st.gas?XG[1]:XI[1];
+    c.clearRect(0,0,LW,LH);
+    c.fillStyle='#f7f3ed';c.fillRect(0,0,XO[0],LH);
+    c.fillStyle='#eef7f6';c.fillRect(xEnd,0,LW-xEnd,LH);
+    c.strokeStyle='rgba(0,0,0,.07)';c.lineWidth=2.5;
+    for(let i=0;i<4;i++){const x=((clock*45+i*68)%270)+6;for(const y of [140,220,300]){c.beginPath();c.moveTo(x,y-8);c.lineTo(x+8,y);c.lineTo(x,y+8);c.stroke();}}
+    for(let i=0;i<3;i++){const x=xEnd+30+((clock*45+i*90)%(LW-xEnd-60));for(const y of [160,280]){c.beginPath();c.moveTo(x,y-8);c.lineTo(x+8,y);c.lineTo(x,y+8);c.stroke();}}
+    const m0=st.seal?Y0:Y0+GAP,m1=st.seal?Y1:Y1-GAP;
+    // 바깥층
+    c.fillStyle='#e7e1d6';c.fillRect(XO[0],m0,XO[1]-XO[0],m1-m0);
+    c.save();c.beginPath();c.rect(XO[0],m0,XO[1]-XO[0],m1-m0);c.clip();c.strokeStyle='#cdc4b6';c.lineWidth=1;
+    for(let y=m0-30;y<m1;y+=7){c.beginPath();c.moveTo(XO[0],y);c.lineTo(XO[1],y+28);c.stroke();}c.restore();
+    // 가운데층
+    c.fillStyle='#e6f2f2';c.fillRect(XM[0],m0,XM[1]-XM[0],m1-m0);
+    for(const f of fibers){c.beginPath();c.arc(f.x,f.y,f.r,0,TAU);c.fillStyle='#8eaeb0';c.fill();}
+    if(st.charge>0){c.globalAlpha=0.25+0.75*st.charge;for(const f of fibers){txt(c,f.s>0?'+':'−',f.x+5,f.y-3,F(10,800),f.s>0?'#d4372f':'#2f6fd4','center');}c.globalAlpha=1;}
+    // 안쪽층
+    c.fillStyle='#e3e8ee';c.fillRect(XI[0],m0,XI[1]-XI[0],m1-m0);
+    c.strokeStyle='#c9d2dc';c.lineWidth=1;for(let x=XI[0]+4;x<XI[1];x+=5){c.beginPath();c.moveTo(x,m0);c.lineTo(x,m1);c.stroke();}
+    // 흡착·반응층
+    if(st.gas){c.fillStyle='#e6e0ef';c.fillRect(XG[0],Y0,XG[1]-XG[0],Y1-Y0);for(const g of gran){c.beginPath();c.arc(g.x,g.y,g.r,0,TAU);c.fillStyle='rgba(70,62,86,.55)';c.fill();}}
+    // 포집된 입자
+    for(const s of stuck){const t=T[s.k];c.beginPath();c.arc(s.x,s.y,t.gas?1.8:t.r*0.9,0,TAU);c.fillStyle=t.col;c.globalAlpha=t.gas?.75:.9;c.fill();}
+    c.globalAlpha=1;
+    // 본체
+    const hx0=274,hx1=xEnd+16;
+    c.fillStyle='#3a3f47';rr(c,hx0,48,hx1-hx0,22,5);c.fill();rr(c,hx0,370,hx1-hx0,22,5);c.fill();
+    txt(c,'마스크 본체',hx0+8,63,F(10.5,700),'#fff');
+    if(st.seal){
+      c.fillStyle='#15181c';c.fillRect(XO[0]-3,Y0,xEnd-XO[0]+6,GAP);c.fillRect(XO[0]-3,Y1-GAP,xEnd-XO[0]+6,GAP);
+      txt(c,'밀봉',xEnd+20,Y0+11,F(11,800),'#15181c');txt(c,'밀봉',xEnd+20,Y1-3,F(11,800),'#15181c');
+    }else{
+      c.fillStyle='rgba(212,55,47,.1)';c.fillRect(XO[0],Y0,xEnd-XO[0],GAP);c.fillRect(XO[0],Y1-GAP,xEnd-XO[0],GAP);
+      c.setLineDash([4,3]);c.strokeStyle='#d4372f';c.lineWidth=1.3;c.strokeRect(XO[0],Y0,xEnd-XO[0],GAP);c.strokeRect(XO[0],Y1-GAP,xEnd-XO[0],GAP);c.setLineDash([]);
+      txt(c,'틈',xEnd+20,Y0+11,F(12,800),'#d4372f');txt(c,'틈',xEnd+20,Y1-3,F(12,800),'#d4372f');
+    }
+    // 움직이는 입자
+    for(const p of parts){
+      const t=T[p.k];c.beginPath();c.arc(p.x,p.y,t.r,0,TAU);
+      if(t.gas){c.lineWidth=1.8;c.strokeStyle=t.col;c.stroke();}else{c.fillStyle=t.col;c.fill();}
+      if(p.leak){c.beginPath();c.arc(p.x,p.y,t.r+2.5,0,TAU);c.lineWidth=1.2;c.strokeStyle='#d4372f';c.stroke();}
+    }
+    // 층 이름
+    const labs=[[226,(XO[0]+XO[1])/2,'바깥층','여과재 보호'],[353,(XM[0]+XM[1])/2,'가운데층','PP 일렉트렛 · 정전기 포집'],[478,(XI[0]+XI[1])/2,'안쪽층','여과층 지지']];
+    if(st.gas)labs.push([598,(XG[0]+XG[1])/2,'흡착·반응층','유해가스 (별도 과제)']);
+    for(const [lx,cx,a,b] of labs){
+      c.strokeStyle='#9aa0a6';c.lineWidth=1;c.beginPath();c.moveTo(lx,39);c.lineTo(cx,47);c.stroke();
+      txt(c,a,lx,18,F(13,800),'#1d2126','center');txt(c,b,lx,33,F(10.5,600),'#666b72','center');
+    }
+    txt(c,'바깥 공기 →',14,420,F(13,800),'#6f6862');
+    txt(c,'(장거리 이동한 화산재 · 에어로졸 · 유해가스)',14,434,F(10.5,600),'#8a8f96');
+    txt(c,'→ 숨 쉬는 쪽',706,420,F(13,800),'#0e8a8c','right');
+  };
+})();
+
+/* =====================================================
+   2. 밀착·호흡 저항
+   ===================================================== */
+const fit={LW:720,LH:420,maxH:560,cv:$('#cv-fit')};
+(function(){
+  const LW=fit.LW,LH=fit.LH,SC=Math.sqrt(0.672);
+  const AREA={shrink:230*0.672,std:230,big:230*1.2};
+  const st={user:'child',rim:'adult',area:'shrink',q:1};
+  let fp=[],fAcc=0,dp=[],dAcc=0,clock=0;
+  const CY=222,HIN=150;
+  const hOf=A=>A*1.087/2; // 반높이(px)
+  function half(x,hw){
+    const sm=u=>u*u*(3-2*u);
+    if(x<450)return HIN;
+    if(x<520)return HIN+(hw-HIN)*sm((x-450)/70);
+    if(x<600)return hw;
+    if(x<670)return hw+(HIN-hw)*sm((x-600)/70);
+    return HIN;
+  }
+  const leak=()=>st.user==='child'&&st.rim==='adult';
+  const vel=()=>st.q*230/AREA[st.area];
+  function ui(){
+    $('#f-face').textContent=st.user==='child'?'67.2%':'100%';
+    $('#f-area').textContent=AREA[st.area].toFixed(1).replace('.0','')+' cm²';
+    const v=vel();const ve=$('#f-vel');ve.textContent='×'+v.toFixed(2);ve.style.color=v>1.15?'var(--bad)':v<=1.0?'var(--ok)':'#c98600';
+    const fs=$('#f-seal');fs.textContent=leak()?'틈 발생':'밀착';fs.style.color=leak()?'var(--bad)':'var(--ok)';
+    $('#s-rim').querySelectorAll('button').forEach(b=>{b.disabled=st.user==='adult';});
+  }
+  seg('#s-user',v=>{st.user=v;fp=fp.filter(p=>!p.lk);ui();});
+  seg('#s-rim',v=>{st.rim=v;fp=fp.filter(p=>!p.lk);ui();});
+  seg('#s-area',v=>{st.area=v;ui();});
+  $('#r-q').oninput=e=>{st.q=+e.target.value;$('#o-q').textContent=st.q.toFixed(2);ui();};
+  ui();
+
+  function geo(){
+    const s=st.user==='child'?SC:1,ms=(st.user==='child'&&st.rim==='fit')?s:1;
+    return {s,hx:80*s,hy:104*s,mrx:64*ms,mry:50*ms,mcy:-8*s+50*ms};
+  }
+  function gaps(g){const o=[];for(let i=0;i<90;i++){const a=i/90*TAU,x=Math.cos(a)*g.mrx,y=g.mcy+Math.sin(a)*g.mry;if((x/g.hx)**2+(y/g.hy)**2>1.02)o.push([x*0.96,g.mcy+(y-g.mcy)*0.96]);}return o;}
+
+  fit.step=dt=>{
+    clock+=dt;
+    const g=geo(),gp=leak()?gaps(g):[];
+    fAcc+=dt*16;
+    while(fAcc>1){fAcc--;
+      const a=rand(-0.2*Math.PI,1.2*Math.PI),R=158,x=Math.cos(a)*R,y=Math.sin(a)*R*0.9+30;
+      const lk=gp.length&&Math.random()<0.5;let tx,ty;
+      if(lk){const q=gp[Math.floor(Math.random()*gp.length)];tx=q[0];ty=q[1];}
+      else{const aa=rand(0,TAU),rr2=Math.sqrt(Math.random())*0.75;tx=Math.cos(aa)*g.mrx*rr2;ty=g.mcy+Math.sin(aa)*g.mry*rr2;}
+      fp.push({x,y,tx,ty,lk,ph:0,a:1});
+    }
+    for(const p of fp){
+      if(p.ph>=2){p.a-=dt*(p.lk?1.4:3);continue;}
+      const dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),sp=62*dt;
+      if(d<=sp){p.x=p.tx;p.y=p.ty;if(p.lk&&p.ph===0){p.ph=1;p.tx=rand(-6,6);p.ty=g.mcy+4;}else p.ph=2;}
+      else{p.x+=dx/d*sp;p.y+=dy/d*sp;}
+    }
+    fp=fp.filter(p=>p.a>0);
+    dAcc+=dt*30*st.q;
+    while(dAcc>1){dAcc--;dp.push({x:392+rand(0,4),e:rand(-.93,.93)});}
+    const hw=hOf(AREA[st.area]);
+    for(const p of dp){const h=half(p.x,hw);p.u=62*st.q*(125/h);p.x+=p.u*dt;}
+    dp=dp.filter(p=>p.x<706);
+  };
+  setTimeout(()=>{for(let i=0;i<180;i++)fit.step(1/30);},0);
+
+  fit.draw=()=>{
+    const c=fit.ctx;if(!c)return;
+    c.clearRect(0,0,LW,LH);
+    c.fillStyle='#faf7f2';rr(c,8,8,346,404,14);c.fill();
+    c.fillStyle='#f3f7fa';rr(c,366,8,346,404,14);c.fill();
+    txt(c,'① 얼굴 밀착 (테두리)',24,36,F(15,800),'#1d2126');
+    txt(c,'② 여과면적과 공기 통과 속도',382,36,F(15,800),'#1d2126');
+    // ---- 얼굴 ----
+    const g=geo(),{s,hx,hy,mrx,mry,mcy}=g,lk=leak();
+    c.save();c.translate(180,CY-14);
+    c.fillStyle='#ead3be';rr(c,-26*s,hy*0.65,52*s,64*s,12);c.fill();
+    c.fillStyle='#efd8c4';c.beginPath();c.ellipse(-hx+3,4*s,10*s,18*s,0,0,TAU);c.fill();c.beginPath();c.ellipse(hx-3,4*s,10*s,18*s,0,0,TAU);c.fill();
+    c.beginPath();c.ellipse(0,0,hx,hy,0,0,TAU);c.fillStyle='#f5e5d5';c.fill();c.strokeStyle='#d1b59c';c.lineWidth=2;c.stroke();
+    c.save();c.beginPath();c.ellipse(0,0,hx,hy,0,0,TAU);c.clip();c.fillStyle='#3d3530';c.beginPath();c.ellipse(0,-hy*0.68,hx*1.15,hy*0.52,0,0,TAU);c.fill();c.restore();
+    c.fillStyle='#2a2522';for(const sx of [-1,1]){c.beginPath();c.arc(sx*28*s,-22*s,4.2*s,0,TAU);c.fill();}
+    c.strokeStyle='#3d3530';c.lineWidth=2.2;for(const sx of [-1,1]){c.beginPath();c.moveTo(sx*18*s,-36*s);c.lineTo(sx*38*s,-38*s);c.stroke();}
+    // 끈
+    c.strokeStyle='#8fb4b5';c.lineWidth=2.5;
+    for(const sx of [-1,1]){c.beginPath();c.moveTo(sx*mrx*0.92,mcy-mry*0.35);c.lineTo(sx*(hx-2),-4*s);c.stroke();c.beginPath();c.moveTo(sx*mrx*0.82,mcy+mry*0.5);c.lineTo(sx*(hx-6),30*s);c.stroke();}
+    // 마스크
+    c.beginPath();c.ellipse(0,mcy,mrx,mry,0,0,TAU);c.fillStyle='rgba(240,248,248,.97)';c.fill();
+    c.save();c.beginPath();c.ellipse(0,mcy,mrx,mry,0,0,TAU);c.clip();c.strokeStyle='rgba(14,138,140,.16)';c.lineWidth=2;
+    for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(-mrx,mcy+k*mry*0.32);c.quadraticCurveTo(0,mcy+k*mry*0.32+8,mrx,mcy+k*mry*0.32);c.stroke();}
+    if(lk){c.beginPath();c.rect(-220,-220,440,440);c.ellipse(0,0,hx,hy,0,0,TAU);c.fillStyle='rgba(212,55,47,.42)';c.fill('evenodd');}
+    c.restore();
+    c.beginPath();c.ellipse(0,mcy,mrx,mry,0,0,TAU);c.lineWidth=3.2;c.strokeStyle=lk?'#9aa3a8':'#0e8a8c';c.setLineDash(lk?[6,4]:[]);c.stroke();c.setLineDash([]);
+    // 입자
+    for(const p of fp){c.globalAlpha=clamp(p.a,0,1);c.beginPath();c.arc(p.x,p.y,p.lk?2.8:2.4,0,TAU);c.fillStyle=p.lk?'#e0552b':'#6f6862';c.fill();}
+    c.globalAlpha=1;
+    c.restore();
+    if(lk){txt(c,'✕ 틈 발생: 걸러지지 않은 공기가 새어 들어옴',180,352,F(12.5,800),'#d4372f','center');}
+    else{txt(c,'✓ 테두리 밀착: 여과층을 지난 공기만 들어옴',180,352,F(12.5,800),'#0e8a8c','center');}
+    txt(c,st.user==='child'?'어린이 중형 · 얼굴 너비×길이 = 성인의 약 67.2%':'성인 기준 얼굴 (100%)',180,374,F(11.5,700),'#666b72','center');
+    txt(c,st.user==='child'?(st.rim==='fit'?'테두리: 어린이 얼굴에 맞춤':'테두리: 성인용을 그대로 사용'):'테두리: 성인 얼굴에 맞춤',180,392,F(11.5,600),'#8a8f96','center');
+    // ---- 덕트 ----
+    const A=AREA[st.area],hw=hOf(A);
+    c.beginPath();
+    for(let x=392;x<=706;x+=4){const y=CY-half(x,hw);x===392?c.moveTo(x,y):c.lineTo(x,y);}
+    for(let x=706;x>=392;x-=4)c.lineTo(x,CY+half(x,hw));
+    c.closePath();c.fillStyle='#ffffff';c.fill();
+    c.strokeStyle='#3a3f47';c.lineWidth=3;
+    for(const sg of [-1,1]){c.beginPath();for(let x=392;x<=706;x+=4){const y=CY+sg*half(x,hw);x===392?c.moveTo(x,y):c.lineTo(x,y);}c.stroke();}
+    // 다른 면적 점선
+    for(const k of ['shrink','std','big']){
+      const h2=hOf(AREA[k]);
+      if(k!==st.area){c.setLineDash([4,4]);c.strokeStyle='rgba(90,96,104,.55)';c.lineWidth=1.3;c.strokeRect(546,CY-h2,28,h2*2);c.setLineDash([]);}
+      txt(c,AREA[k].toFixed(1).replace('.0',''),580,CY-h2+12,F(10.5,k===st.area?800:600),k===st.area?'#0e8a8c':'#8a8f96');
+    }
+    // 필터
+    c.fillStyle='#cfe7e6';c.fillRect(548,CY-hw,24,hw*2);
+    c.fillStyle='rgba(14,138,140,.35)';for(let y=CY-hw+4;y<CY+hw;y+=6)for(let x=551;x<572;x+=6){c.beginPath();c.arc(x+((y/6)%2?3:0),y,1.1,0,TAU);c.fill();}
+    c.strokeStyle='#0e8a8c';c.lineWidth=2;c.strokeRect(548,CY-hw,24,hw*2);
+    // 공기 입자
+    for(const p of dp){const h=half(p.x,hw),y=CY+p.e*h*0.95,ratio=p.u/62;c.beginPath();c.arc(p.x,y,2.2,0,TAU);c.fillStyle=ratio>1.15?'#e0732b':ratio<0.9?'#5f9fcf':'#7fb0d4';c.fill();}
+    txt(c,`들어오는 공기의 양(호흡량) ×${st.q.toFixed(2)}`,384,60,F(11.5,700),'#5f7a8f');
+    txt(c,'필터',543,CY-hw+15,F(11,800),'#0e8a8c','right');
+    const v=vel(),col=v>1.15?'#d4372f':v<=1.0?'#22915a':'#c98600';
+    txt(c,`여과면적 ${A.toFixed(1).replace('.0','')} cm²  →  통과 속도 ×${v.toFixed(2)}`,539,398,F(14,800),col,'center');
+  };
+})();
+
+/* =====================================================
+   3. 폐필터 회수·처리
+   ===================================================== */
+const rec={LW:720,LH:500,maxH:640,cv:$('#cv-rec')};
+(function(){
+  const LW=rec.LW,LH=rec.LH,WX=350,BT=10,BB=440,BL=10,BR=710;
+  const DA=[82,128],DB=[332,378],DC=[606,666];
+  const P={recv:[425,98],swap:[590,98],ret:[612,292],store:[648,392],vent:[686,36],sink:[468,292]};
+  const PIPE=[[468,307],[468,462],[332,462]];
+  const st={route:'oneway',air:'sep',waste:'seal'},BINCAP=4;
+  let agents=[],dust=[],items=[],drops=[],spawnT=0,clock=0,bin=0,storage=0,truck=null,uiT=0;
+  const m={living:0,water:0,handed:0};
+  const randLiving=()=>({x:rand(40,318),y:rand(150,422)});
+  function reset(){agents=[];dust=[];items=[];drops=[];bin=0;storage=0;truck=null;m.living=0;m.water=0;m.handed=0;spawnT=0;for(let i=0;i<240;i++)rec.step(1/30);ui();}
+  setTimeout(reset,0);
+  function ui(){$('#r-living').textContent=m.living;$('#r-water').textContent=m.water;$('#r-handed').textContent=m.handed;}
+  seg('#s-route',v=>{st.route=v;reset();});
+  seg('#s-air',v=>{st.air=v;reset();});
+  seg('#s-waste',v=>{st.waste=v;reset();});
+  $('#b-rreset').onclick=reset;
+
+  function emit(x,y,n){for(let i=0;i<n;i++)dust.push({x:x+rand(-8,8),y:y+rand(-6,6),vx:rand(-20,20),vy:rand(-20,20),life:0,counted:false});}
+  function dropUsed(){
+    if(st.waste==='seal'){bin++;if(bin>=BINCAP){bin=0;items.push({k:'box',x:P.ret[0],y:P.ret[1]-26,tx:P.store[0]+20,ty:P.store[1]-24,arrive:it=>{storage++;it.dead=true;}});}}
+    else items.push({k:'filter',x:P.ret[0]-30,y:P.ret[1]-6,tx:P.sink[0],ty:P.sink[1]-8,arrive:it=>{it.dead=true;for(let i=0;i<5;i++)drops.push({s:-i*16});}});
+  }
+  function spawnAgent(){
+    const s=randLiving(),a={x:s.x,y:s.y,i:0,wait:0,state:'old',carry:false,newF:false,alpha:0,done:false};
+    if(st.route==='oneway'){
+      const e=randLiving();
+      a.wp=[{x:322,y:105},{x:374,y:105},
+        {x:P.recv[0],y:P.recv[1]+27,w:.5,f:()=>{a.newF=true;}},
+        {x:P.swap[0],y:P.swap[1]+29,w:.9,f:()=>{a.state='new';a.newF=false;a.carry=true;emit(P.swap[0],P.swap[1]+14,7);}},
+        {x:P.ret[0]-76,y:P.ret[1],w:.45,f:()=>{a.carry=false;dropUsed();}},
+        {x:500,y:355},{x:374,y:355},{x:322,y:355},
+        {x:e.x,y:e.y,f:()=>{a.done=true;}}];
+    }else{
+      const p=randLiving();
+      a.wp=[{x:p.x,y:p.y,w:1,f:()=>{a.state='new';emit(p.x,p.y,9);items.push({k:'floor',x:p.x+13,y:p.y+9,t:0,e:0});}},
+        {x:clamp(p.x+rand(-40,40),30,330),y:clamp(p.y+rand(-30,30),150,425),f:()=>{a.done=true;}}];
+    }
+    agents.push(a);
+  }
+  const pipeLen=(()=>{let L=0;for(let i=1;i<PIPE.length;i++)L+=Math.hypot(PIPE[i][0]-PIPE[i-1][0],PIPE[i][1]-PIPE[i-1][1]);return L;})();
+  function pipeAt(s){for(let i=1;i<PIPE.length;i++){const a=PIPE[i-1],b=PIPE[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(s<=l)return [a[0]+(b[0]-a[0])*s/l,a[1]+(b[1]-a[1])*s/l];s-=l;}return PIPE[PIPE.length-1];}
+
+  rec.step=dt=>{
+    clock+=dt;spawnT-=dt;
+    if(spawnT<=0&&agents.length<12){spawnAgent();spawnT=1.25;}
+    for(const a of agents){
+      if(a.done){a.alpha-=dt*1.5;continue;}
+      a.alpha=Math.min(1,a.alpha+dt*2);
+      if(a.wait>0){a.wait-=dt;if(a.wait<=0){const w=a.wp[a.i];w.f&&w.f();a.i++;}continue;}
+      const w=a.wp[a.i];if(!w){a.done=true;continue;}
+      const dx=w.x-a.x,dy=w.y-a.y,d=Math.hypot(dx,dy),sp=98*dt;
+      if(d<=sp){a.x=w.x;a.y=w.y;if(w.w)a.wait=w.w;else{w.f&&w.f();a.i++;}}
+      else{a.x+=dx/d*sp;a.y+=dy/d*sp;}
+    }
+    agents=agents.filter(a=>!(a.done&&a.alpha<=0));
+    for(const it of items){
+      if(it.k==='floor'){it.t+=dt;it.e+=dt;if(it.e>2.4){it.e=0;emit(it.x,it.y,1);}if(it.t>14)it.dead=true;continue;}
+      if(it.delay>0){it.delay-=dt;continue;}
+      const dx=it.tx-it.x,dy=it.ty-it.y,d=Math.hypot(dx,dy),sp=75*dt;
+      if(d<=sp){it.x=it.tx;it.y=it.ty;it.arrive&&it.arrive(it);}else{it.x+=dx/d*sp;it.y+=dy/d*sp;}
+    }
+    items=items.filter(i=>!i.dead);
+    for(const d of drops){d.s+=90*dt;if(d.s>pipeLen){d.dead=true;m.water++;}}
+    drops=drops.filter(d=>!d.dead);
+    for(const d of dust){
+      d.life+=dt;d.vx+=rand(-1,1)*90*dt;d.vy+=rand(-1,1)*90*dt;
+      if(d.x>WX){
+        if(st.air==='sep'){const dx=P.vent[0]-d.x,dy=P.vent[1]-d.y,L=Math.hypot(dx,dy)||1;d.vx+=dx/L*150*dt;d.vy+=dy/L*150*dt;if(L<16)d.dead=true;}
+        else{const ty=Math.abs(d.y-105)<Math.abs(d.y-355)?105:355;d.vx+=-75*dt;d.vy+=(ty-d.y)*1.3*dt;}
+      }else{if(!d.counted){d.counted=true;m.living++;}d.vx*=1-1.5*dt;d.vy*=1-1.5*dt;if(d.life>10)d.dead=true;}
+      const sp=Math.hypot(d.vx,d.vy);if(sp>70){d.vx*=70/sp;d.vy*=70/sp;}
+      let nx=d.x+d.vx*dt,ny=d.y+d.vy*dt;
+      if((d.x>WX)!==(nx>WX)){const door=(ny>DA[0]&&ny<DA[1])||(ny>DB[0]&&ny<DB[1]);if(!door){nx=d.x;d.vx=-d.vx*0.5;}}
+      if(nx<BL+3){nx=BL+3;d.vx=Math.abs(d.vx);}if(nx>BR-3){nx=BR-3;d.vx=-Math.abs(d.vx);}
+      if(ny<BT+3){ny=BT+3;d.vy=Math.abs(d.vy);}if(ny>BB-3){ny=BB-3;d.vy=-Math.abs(d.vy);}
+      d.x=nx;d.y=ny;if(d.life>16)d.dead=true;
+    }
+    dust=dust.filter(d=>!d.dead);
+    if(!truck&&storage>=2)truck={x:LW+70,ph:'in',t:0,n:storage};
+    if(truck){
+      if(truck.ph==='in'){truck.x-=95*dt;if(truck.x<=636){truck.x=636;truck.ph='load';truck.t=0;storage-=truck.n;for(let k=0;k<truck.n;k++)items.push({k:'box',x:P.store[0]+20,y:P.store[1]-24,tx:630,ty:466,delay:k*0.35,arrive:it=>{it.dead=true;}});}}
+      else if(truck.ph==='load'){truck.t+=dt;if(truck.t>1.8){truck.ph='out';m.handed+=truck.n*BINCAP;}}
+      else{truck.x+=115*dt;if(truck.x>LW+90)truck=null;}
+    }
+    uiT+=dt;if(uiT>.2){uiT=0;ui();}
+  };
+
+  function station(c,pt,w,h,label,fill,stroke){const [x,y]=pt;rr(c,x-w/2,y-h/2,w,h,8);c.fillStyle=fill;c.fill();c.lineWidth=1.5;c.strokeStyle=stroke;c.stroke();txt(c,label,x,y+4.5,F(12,800),'#1d2126','center');}
+  rec.draw=()=>{
+    const c=rec.ctx;if(!c)return;
+    const one=st.route==='oneway',wash=st.waste==='wash';
+    c.clearRect(0,0,LW,LH);
+    c.fillStyle='#e6e1d7';c.fillRect(0,BB,LW,LH-BB);
+    c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([12,10]);c.beginPath();c.moveTo(500,488);c.lineTo(LW,488);c.stroke();c.setLineDash([]);
+    txt(c,'전문 처리시설 →',708,496,F(11.5,800),'#2b4a66','right');
+    c.fillStyle='#f2f7ec';c.fillRect(BL,BT,WX-BL,BB-BT);
+    c.fillStyle='#edf2f7';c.fillRect(WX,BT,BR-WX,BB-BT);
+    c.fillStyle='#dfe8d3';for(let r=0;r<2;r++)for(let k=0;k<3;k++){rr(c,48+k*96,196+r*126,70,40,8);c.fill();}
+    txt(c,'생활·급식 공간',26,40,F(15,800),'#2f5b2a');
+    txt(c,'관리 구역',366,40,F(15,800),'#2b4a66');
+    txt(c,st.air==='sep'?'생활 공간과 공기 흐름 분리 (배기)':'공기 흐름 분리 안 됨',366,57,F(11,700),st.air==='sep'?'#0e8a8c':'#d4372f');
+    // 공기 흐름
+    c.globalAlpha=one?1:.4;c.lineWidth=2;c.setLineDash([6,8]);c.lineDashOffset=-clock*30;
+    if(st.air==='sep'){c.strokeStyle='rgba(14,138,140,.25)';for(const [x,y] of [[470,170],[560,200],[640,160],[520,250],[660,250]]){c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+P.vent[0])/2+20,(y+P.vent[1])/2,P.vent[0],P.vent[1]+10);c.stroke();}}
+    else{c.strokeStyle='rgba(212,55,47,.4)';for(const [x,y,ty] of [[560,150,105],[520,220,105],[560,300,355],[600,400,355]]){c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(420,ty,356,ty);c.stroke();}}
+    c.setLineDash([]);c.lineDashOffset=0;c.globalAlpha=1;
+    // 일방향 동선
+    if(one){
+      const pts=[[322,105],[374,105],[P.recv[0],P.recv[1]+27],[P.swap[0],P.swap[1]+29],[P.ret[0]-76,P.ret[1]],[500,355],[374,355],[322,355]];
+      c.strokeStyle='rgba(43,58,85,.28)';c.lineWidth=2;c.setLineDash([3,6]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();c.setLineDash([]);
+      for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,an=Math.atan2(b[1]-a[1],b[0]-a[0]);c.save();c.translate(mx,my);c.rotate(an);c.beginPath();c.moveTo(6,0);c.lineTo(-4,-5);c.lineTo(-4,5);c.closePath();c.fillStyle='rgba(43,58,85,.45)';c.fill();c.restore();}
+    }
+    // 시설
+    c.globalAlpha=one?1:.35;
+    station(c,P.recv,112,30,'① 새 필터 수령','#dcefee','#0e8a8c');
+    station(c,P.swap,112,30,'② 안전하게 교체','#fff','#2b3a55');
+    if(wash){station(c,P.ret,112,30,'③ 폐필터 반납','#fff','#2b3a55');}
+    else{
+      station(c,P.ret,112,30,'③ 폐필터 반납','#fff','#2b3a55');
+      const bx=P.ret[0]-15,by=P.ret[1]-48;rr(c,bx,by,30,26,4);c.fillStyle='#e9eef2';c.fill();
+      const lv=bin/BINCAP;c.fillStyle='#e0552b';c.fillRect(bx+3,by+23-20*lv,24,20*lv);
+      c.fillStyle='#1f6f70';rr(c,bx-3,by-5,36,6,2);c.fill();
+      txt(c,'밀폐 용기',P.ret[0]+22,by+16,F(10.5,700),'#1f6f70');
+    }
+    station(c,P.store,104,30,'④ 임시 보관','#fff','#2b3a55');
+    for(let k=0;k<storage;k++){c.fillStyle='#1f6f70';rr(c,P.store[0]+8+k*0,P.store[1]-36-k*12,24,11,2);c.fill();}
+    c.globalAlpha=1;
+    // 배기
+    c.save();c.translate(P.vent[0],P.vent[1]);c.beginPath();c.arc(0,0,14,0,TAU);c.fillStyle='#fff';c.fill();c.strokeStyle='#2b4a66';c.lineWidth=2;c.stroke();
+    if(st.air==='sep')c.rotate(clock*5);c.fillStyle='#2b4a66';for(let k=0;k<3;k++){c.rotate(TAU/3);c.beginPath();c.ellipse(0,-6,3,6,0,0,TAU);c.fill();}c.restore();
+    txt(c,'배기',P.vent[0]-20,P.vent[1]+5,F(11,800),'#2b4a66','right');
+    // 세척
+    if(wash){
+      c.globalAlpha=one?1:.35;
+      c.strokeStyle='rgba(210,63,120,.45)';c.lineWidth=5;c.beginPath();PIPE.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();
+      rr(c,P.sink[0]-34,P.sink[1]-14,68,28,8);c.fillStyle='#fde7ef';c.fill();c.strokeStyle='#d23f78';c.lineWidth=1.5;c.stroke();
+      txt(c,'대피소 세척',P.sink[0],P.sink[1]+4.5,F(11.5,800),'#a3285a','center');
+      txt(c,'폐수 → 하수',326,474,F(11.5,800),'#a3285a','right');
+      for(const d of drops){if(d.s<0)continue;const [x,y]=pipeAt(d.s);c.beginPath();c.arc(x,y,3.6,0,TAU);c.fillStyle='#d23f78';c.fill();}
+      c.globalAlpha=1;
+    }
+    // 벽
+    c.strokeStyle='#2f343b';c.lineWidth=4;c.lineCap='round';
+    c.beginPath();c.moveTo(BL,BT);c.lineTo(BR,BT);c.lineTo(BR,BB);c.lineTo(DC[1],BB);c.moveTo(DC[0],BB);c.lineTo(BL,BB);c.lineTo(BL,BT);c.stroke();
+    c.beginPath();c.moveTo(WX,BT);c.lineTo(WX,DA[0]);c.moveTo(WX,DA[1]);c.lineTo(WX,DB[0]);c.moveTo(WX,DB[1]);c.lineTo(WX,BB);c.stroke();
+    if(one){txt(c,'입구 →',WX-4,DA[0]-6,F(11,800),'#2b3a55','right');txt(c,'← 출구',WX-4,DB[1]+16,F(11,800),'#2b3a55','right');}
+    txt(c,'반출',(DC[0]+DC[1])/2,BB-8,F(10.5,800),'#2b4a66','center');
+    // 물건
+    for(const it of items){
+      if(it.delay>0)continue;
+      if(it.k==='box'){c.fillStyle='#1f6f70';rr(c,it.x-12,it.y-6,24,12,2);c.fill();c.fillStyle='#134e4f';c.fillRect(it.x-12,it.y-6,24,3);}
+      else if(it.k==='filter'){c.fillStyle='#e0552b';c.fillRect(it.x-4.5,it.y-4.5,9,9);}
+      else{c.globalAlpha=Math.min(1,(14-it.t)/2);c.fillStyle='#e0552b';c.fillRect(it.x-5,it.y-4,10,8);c.globalAlpha=1;}
+    }
+    // 트럭
+    if(truck){const x=truck.x,y=466;c.fillStyle='#4a5562';rr(c,x-30,y-13,46,24,4);c.fill();c.fillStyle='#6c7885';rr(c,x+16,y-7,16,18,3);c.fill();c.fillStyle='#1d2126';for(const wx of [x-18,x+6,x+24]){c.beginPath();c.arc(wx,y+12,4.5,0,TAU);c.fill();}txt(c,'처리시설',x-7,y+3,F(9,800),'#fff','center');}
+    // 먼지
+    for(const d of dust){const a=Math.min(1,d.life*3)*(d.x<WX?Math.max(0,1-d.life/12):1);c.globalAlpha=a*.9;c.beginPath();c.arc(d.x,d.y,2.4,0,TAU);c.fillStyle='#8a7f76';c.fill();}
+    c.globalAlpha=1;
+    // 사람
+    for(const a of agents){
+      c.globalAlpha=clamp(a.alpha,0,1);
+      c.beginPath();c.arc(a.x,a.y,7.5,0,TAU);c.fillStyle='#2b3a55';c.fill();
+      c.lineWidth=3;c.strokeStyle=a.state==='old'?'#e0552b':'#0e8a8c';c.stroke();
+      if(a.carry){c.fillStyle='#e0552b';c.fillRect(a.x+7,a.y-14,8,8);}
+      if(a.newF){c.fillStyle='#0e8a8c';c.fillRect(a.x+7,a.y-14,8,8);}
+    }
+    c.globalAlpha=1;
+    if(!one){rr(c,30,64,300,44,10);c.fillStyle='rgba(212,55,47,.1)';c.fill();txt(c,'생활 공간에서 바로 교체 → 떨어진 먼지와',180,82,F(12,800),'#d4372f','center');txt(c,'바닥에 놓인 폐필터가 생활 공간에 남음',180,99,F(12,800),'#d4372f','center');}
+  };
+})();
+
+/* =====================================================
+   공통: 탭 · 루프
+   ===================================================== */
+const sims={scen,filt,fit,rec};
+const order=['scen','filt','fit','rec','sum'];
+let active='scen';
+function show(v){
+  active=v;
+  $$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  if(sims[v])fitCanvas(sims[v]);
+  const t=$(`.tab[data-v="${v}"]`);if(t&&t.scrollIntoView)t.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(b.dataset.v);});
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.go);window.scrollTo({top:0,behavior:'smooth'});}));
+document.addEventListener('keydown',e=>{
+  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+  const i=order.indexOf(active);
+  if(e.key==='ArrowRight')show(order[Math.min(order.length-1,i+1)]);
+  if(e.key==='ArrowLeft')show(order[Math.max(0,i-1)]);
+});
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(sims[active])fitCanvas(sims[active]);},80);});
+fitCanvas(scen);
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  const s=sims[active];if(s&&s.ctx){s.step(dt);s.draw();}
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
